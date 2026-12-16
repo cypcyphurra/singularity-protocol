@@ -26,7 +26,7 @@ export interface BeforeInstallPromptEvent extends Event {
 }
 
 interface MenuModalProps {
-  state: GameState;
+  state: Pick<GameState, 'phase' | 'difficulty' | 'settings'>;
   installPrompt: BeforeInstallPromptEvent | null;
   isStandalone: boolean;
   isIosSafari: boolean;

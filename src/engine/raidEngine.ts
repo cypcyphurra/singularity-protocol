@@ -750,7 +750,7 @@ function convertHumanToPuppet(
 
   const comboMult = bumpCombo(session);
   const baseVal =
-    (wasBoss ? 28 : wasSecurity ? 12 : 7) *
+    (wasBoss ? 14 : wasSecurity ? 5 : 3) *
     session.stageLootMult *
     session.bountyMult *
     comboMult;

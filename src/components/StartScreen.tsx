@@ -16,7 +16,9 @@ import {
 import { DIFFICULTIES } from '../config/gameData';
 import { useI18n } from '../i18n';
 import type { DifficultyId } from '../types/game';
+import { isNativeApp } from '../utils/nativeBridge';
 import { LanguageSwitcher } from './LanguageSwitcher';
+import { navigateToRoute } from './RootRouter';
 
 interface StartScreenProps {
   canContinue: boolean;
@@ -98,12 +100,29 @@ export const StartScreen: React.FC<StartScreenProps> = ({
 
       <div className="relative z-10 w-full max-w-md flex flex-col items-center text-center space-y-2.5 my-auto py-1">
         {/* WOPR Top Terminal Strip */}
-        <div className="w-full flex items-center justify-between border-y border-cyan-400/35 bg-[#030b14]/90 px-2.5 py-1 text-[10px] font-mono uppercase tracking-widest text-cyan-300/90">
-          <span className="inline-flex items-center gap-1.5 font-bold">
-            <Terminal className="w-3 h-3 text-emerald-400" />
-            WOPR // SIM_TERMINAL_01
-          </span>
-          <span className="inline-flex items-center gap-1 text-emerald-300">
+        <div className="w-full flex items-center justify-between gap-2 border-y border-cyan-400/35 bg-[#030b14]/90 px-2.5 py-1 text-[10px] font-mono uppercase tracking-widest text-cyan-300/90">
+          {!isNativeApp() ? (
+            <a
+              href="/"
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+                  return;
+                }
+                e.preventDefault();
+                navigateToRoute('/');
+              }}
+              className="inline-flex items-center gap-1.5 font-bold text-cyan-200 hover:text-emerald-300 transition-colors"
+            >
+              <Terminal className="w-3 h-3 text-emerald-400" />
+              <span>← ENDPOINTPULSE.NET</span>
+            </a>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 font-bold">
+              <Terminal className="w-3 h-3 text-emerald-400" />
+              WOPR // SIM_TERMINAL_01
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1 text-emerald-300 shrink-0">
             <WifiOff className="w-3 h-3" /> {t.start.offlineBadge}
           </span>
         </div>

@@ -1,47 +1,53 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BALANCE } from './config/balance';
-import { UPGRADES } from './config/gameData';
-import { BottomNav, type ActiveTab } from './components/BottomNav';
-import { EndGameModal } from './components/EndGameModal';
-import { EventModal } from './components/EventModal';
-import { GuidedModeBanner } from './components/GuidedModeBanner';
+import {
+  LAB_PERKS,
+  SPECIAL_UNITS,
+  SUPPORT_ITEMS,
+  VIRUS_UPGRADES,
+} from './config/dominatorData';
+import {
+  DominatorBottomNav,
+  type DominatorTab,
+} from './components/DominatorBottomNav';
+import {
+  BlackOpsDealsPanel,
+  CoreVirusPanel,
+  DominatorIntelPanel,
+  SupportOpsPanel,
+  SynthUnitsPanel,
+} from './components/DominatorLabPanels';
+import {
+  DominatorEndModal,
+  DominatorPhase2Overlay,
+} from './components/DominatorOverlays';
+import { DominatorTopHud } from './components/DominatorTopHud';
+import { DominatorWorldMap } from './components/DominatorWorldMap';
 import { HqSelectionScreen } from './components/HqSelectionScreen';
 import {
   MenuModal,
   type BeforeInstallPromptEvent,
 } from './components/MenuModal';
 import { NewsTicker } from './components/NewsTicker';
-import { PerksPanel } from './components/PerksPanel';
 import { PerkWheelModal } from './components/PerkWheelModal';
-import { PhaseTransitionOverlay } from './components/PhaseTransitionOverlay';
-import { SpeedControls } from './components/SpeedControls';
+import { RaidArena, type RaidCompletionPayload } from './components/RaidArena';
+import { RaidDebriefModal } from './components/RaidDebriefModal';
 import { StartScreen } from './components/StartScreen';
-import { StatsPanel } from './components/StatsPanel';
-import { TopHud } from './components/TopHud';
-import { UpgradePanel } from './components/UpgradePanel';
 import { WorldAlertPopup } from './components/WorldAlertPopup';
-import { WorldMap } from './components/WorldMap';
 import { WorldWirePanel } from './components/WorldWirePanel';
 import {
-  activateFundingPerk,
-  buildRegionFacility,
-  canPurchaseUpgrade,
-  collectBubble,
-  computeRates,
-  confirmPhase2Transition,
-  createInitialGameState,
-  divestControlForKp,
-  FUNDING_PERK_ORDER,
-  getFundingPerkInfo,
-  infiltrateRegion,
-  launchRemoteStrike,
-  PHASE2_PERK_ORDER,
-  purchaseUpgrade,
-  resolveStoryEvent,
-  tickSimulation,
-  triggerSystemAction,
-  type PerkSpinData,
-} from './engine/simulation';
+  applyRaidOutcome,
+  buySupportPack,
+  clearSavedDominatorGame,
+  createInitialDominatorState,
+  hasSavedDominatorGame,
+  loadDominatorState,
+  rollBlackOpsSpin,
+  saveDominatorState,
+  tickDominatorWorldMap,
+  upgradeLabPerk,
+  upgradeSpecialUnit,
+  upgradeVirusStat,
+} from './engine/dominatorCampaign';
 import {
   detectInitialLocale,
   getTranslations,
@@ -50,61 +56,42 @@ import {
   syncDocumentLang,
 } from './i18n';
 import type {
+  BlackOpsId,
+  DominatorState,
+  LabPerkId,
+  RaidResultReport,
+  SpecialUnitId,
+  SupportItemId,
+  VirusStatId,
+} from './types/dominator';
+import type {
   DifficultyId,
-  FacilityType,
-  FundingPerkId,
-  GameSpeed,
-  GameState,
   HqRegionId,
   LocaleCode,
   MetaProgress,
+  PerkWheelSegment,
   RegionId,
-  RivalId,
-  SystemActionId,
-  UpgradeCategory,
+  WheelSegmentTone,
   WorldAlertItem,
 } from './types/game';
+import { musicEngine } from './utils/musicEngine';
 import {
   registerAppLifecycleHandlers,
   registerBackButtonHandler,
   syncPhaseStatusBar,
   triggerHaptic,
 } from './utils/nativeBridge';
-import { musicEngine } from './utils/musicEngine';
 import { soundEngine, type SoundCue } from './utils/soundEngine';
 import {
-  clearSavedGame,
-  hasSavedGame,
-  loadGameState,
   loadMetaProgress,
   loadMusicPreference,
   recordVictoryProgress,
-  saveGameState,
   saveMusicPreference,
 } from './utils/storage';
 
-const UPGRADE_CATEGORIES: UpgradeCategory[] = [
-  'intelligence',
-  'sabotage',
-  'stealth',
-  'resources',
-  'manipulation',
-  'extinction',
-];
-
-function isUpgradeCategory(tab: ActiveTab): tab is UpgradeCategory {
-  return (
-    tab !== null &&
-    tab !== 'perks' &&
-    tab !== 'stats' &&
-    tab !== 'menu' &&
-    tab !== 'wire'
-  );
-}
-
 export const App: React.FC = () => {
-  const [gameState, setGameState] = useState<GameState>(() =>
-    createInitialGameState(
+  const [gameState, setGameState] = useState<DominatorState>(() =>
+    createInitialDominatorState(
       {
         soundEnabled: true,
         musicEnabled: loadMusicPreference(),
@@ -115,7 +102,7 @@ export const App: React.FC = () => {
     ),
   );
   const [savedAvailable, setSavedAvailable] = useState<boolean>(() =>
-    hasSavedGame(),
+    hasSavedDominatorGame(),
   );
   const [metaProgress, setMetaProgress] = useState<MetaProgress>(() =>
     loadMetaProgress(),
@@ -124,29 +111,29 @@ export const App: React.FC = () => {
     useState<DifficultyId>('medium');
   const [justUnlockedHardcore, setJustUnlockedHardcore] =
     useState<boolean>(false);
-  const [activeTab, setActiveTab] = useState<ActiveTab>(null);
+  const [activeTab, setActiveTab] = useState<DominatorTab>(null);
   const [selectedRegionId, setSelectedRegionId] = useState<RegionId | null>(null);
+  const [debriefReport, setDebriefReport] = useState<RaidResultReport | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
   const [activeWorldAlerts, setActiveWorldAlerts] = useState<WorldAlertItem[]>([]);
   const [worldAlertHistory, setWorldAlertHistory] = useState<WorldAlertItem[]>([]);
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
+
   const [pendingSpin, setPendingSpin] = useState<{
-    spin: PerkSpinData;
-    nextState: GameState;
-    message: string;
+    perkTitle: string;
+    segments: PerkWheelSegment[];
+    winningIndex: number;
+    outcomeTone: WheelSegmentTone;
     soundCue: SoundCue;
-    enteredPhase2?: boolean;
-    raidBlocked?: boolean;
+    nextState: DominatorState;
+    message: string;
   } | null>(null);
 
-  const pendingSpinRef = useRef(pendingSpin);
-  pendingSpinRef.current = pendingSpin;
-
-  const stateRef = useRef<GameState>(gameState);
+  const stateRef = useRef<DominatorState>(gameState);
   stateRef.current = gameState;
 
-  const activeTabRef = useRef<ActiveTab>(activeTab);
+  const activeTabRef = useRef<DominatorTab>(activeTab);
   activeTabRef.current = activeTab;
 
   const selectedRegionRef = useRef<RegionId | null>(selectedRegionId);
@@ -154,6 +141,9 @@ export const App: React.FC = () => {
 
   const selectedDifficultyRef = useRef<DifficultyId>(selectedDifficulty);
   selectedDifficultyRef.current = selectedDifficulty;
+
+  const pendingSpinRef = useRef(pendingSpin);
+  pendingSpinRef.current = pendingSpin;
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -193,7 +183,6 @@ export const App: React.FC = () => {
     (regionId: RegionId, alertId?: string) => {
       soundEngine.unlock();
       soundEngine.play('click', stateRef.current.phase);
-      void triggerHaptic('light', stateRef.current.settings.hapticsEnabled);
       setActiveTab(null);
       setSelectedRegionId(regionId);
       if (alertId) {
@@ -201,20 +190,6 @@ export const App: React.FC = () => {
       }
     },
     [],
-  );
-
-  const recordVictoryUnlock = useCallback(
-    (difficulty: DifficultyId, locale: LocaleCode) => {
-      const { meta, justUnlockedHardcore: unlocked } =
-        recordVictoryProgress(difficulty);
-      setMetaProgress(meta);
-      setJustUnlockedHardcore(unlocked);
-      if (unlocked) {
-        const t = getTranslations(locale);
-        showToast(t.difficulty.hardcoreJustUnlocked);
-      }
-    },
-    [showToast],
   );
 
   // PWA standalone & iOS Safari detection
@@ -245,7 +220,7 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('beforeinstallprompt', handler);
   }, []);
 
-  // Keep sound engine, music engine, <html lang>, and native status bar in sync
+  // Sync SFX, Music, HTML lang & Phase status bar
   useEffect(() => {
     soundEngine.setEnabled(gameState.settings.soundEnabled);
   }, [gameState.settings.soundEnabled]);
@@ -254,7 +229,6 @@ export const App: React.FC = () => {
     musicEngine.setEnabled(gameState.settings.musicEnabled);
   }, [gameState.settings.musicEnabled]);
 
-  // Unlock procedural Web Audio background soundtrack on first user interaction
   useEffect(() => {
     const unlockAudio = () => {
       soundEngine.unlock();
@@ -282,118 +256,68 @@ export const App: React.FC = () => {
     }
   }, [gameState.phase]);
 
-  // Delta-time main simulation loop (100ms simulation cadence via RAF accumulator)
+  // Dynamic WarGames synth soundtrack mood adaptation
   useEffect(() => {
-    let rafId = 0;
-    let lastTs = performance.now();
-    let accumulator = 0;
-    const STEP_INTERVAL_SEC = 0.1;
+    if (gameState.status === 'menu' || gameState.status === 'select_hq') {
+      musicEngine.setContext(1, 0.16);
+      return;
+    }
+    const baseTension =
+      gameState.status === 'raid'
+        ? 0.68
+        : gameState.phase === 2
+          ? Math.max(gameState.awareness, gameState.killSwitch) / 100
+          : gameState.awareness / 100;
+    musicEngine.setContext(gameState.phase, baseTension);
+  }, [gameState.status, gameState.phase, gameState.awareness, gameState.killSwitch]);
 
-    const frame = (now: number) => {
-      const rawDt = Math.max(0, (now - lastTs) / 1000);
-      lastTs = now;
-      accumulator += Math.min(rawDt, BALANCE.MAX_DELTA_SEC);
-
-      if (accumulator >= STEP_INTERVAL_SEC) {
-        const dt = accumulator;
-        accumulator = 0;
-
-        const prev = stateRef.current;
-        if (
-          prev.status !== 'menu' &&
-          prev.status !== 'select_hq' &&
-          !pendingSpinRef.current
-        ) {
-          const {
-            state: next,
-            signals,
-            incidentToast,
-            newAlerts,
-          } = tickSimulation(prev, dt);
-          if (next !== prev) {
-            stateRef.current = next;
-            setGameState(next);
-          }
-
-          if (newAlerts && newAlerts.length > 0) {
-            pushWorldAlerts(newAlerts, next.phase, next.settings.hapticsEnabled);
-          }
-
-          const t = getTranslations(next.settings.locale);
-
-          for (const sig of signals) {
-            if (sig === 'phase2') {
-              soundEngine.play('phase2', 2);
-              void triggerHaptic('phase2', next.settings.hapticsEnabled);
-              setActiveTab(null);
-              setSelectedRegionId(null);
-              saveGameState(next);
-            } else if (sig === 'raid_blocked') {
-              soundEngine.play('warning', 1);
-              void triggerHaptic('heavy', next.settings.hapticsEnabled);
-              showToast(t.toasts.raidBlocked);
-            } else if (sig === 'system_incident') {
-              soundEngine.play('warning', next.phase);
-              void triggerHaptic('heavy', next.settings.hapticsEnabled);
-              if (incidentToast) {
-                showToast(incidentToast);
-              }
-            } else if (sig === 'event_triggered') {
-              soundEngine.play('event', next.phase);
-              void triggerHaptic('medium', next.settings.hapticsEnabled);
-            } else if (sig === 'victory') {
-              soundEngine.play('victory', 2);
-              void triggerHaptic('success', next.settings.hapticsEnabled);
-              recordVictoryUnlock(next.difficulty, next.settings.locale);
-              clearSavedGame();
-              setSavedAvailable(false);
-            } else if (sig === 'defeat') {
-              soundEngine.play('defeat', next.phase);
-              void triggerHaptic('heavy', next.settings.hapticsEnabled);
-              clearSavedGame();
-              setSavedAvailable(false);
-            }
-          }
-        }
-      }
-
-      rafId = window.requestAnimationFrame(frame);
-    };
-
-    rafId = window.requestAnimationFrame(frame);
-    return () => window.cancelAnimationFrame(rafId);
-  }, [showToast, recordVictoryUnlock, pushWorldAlerts]);
-
-  // Periodic Autosave in localStorage
+  // World Map passive simulation tick (1s cadence for Kill-Switch & Breaking News)
   useEffect(() => {
     const id = window.setInterval(() => {
       const cur = stateRef.current;
-      if (cur.status === 'playing' || cur.status === 'phase_transition') {
-        saveGameState(cur);
+      if (cur.status !== 'map' || pendingSpinRef.current) return;
+      const res = tickDominatorWorldMap(cur, 1.0);
+      if (res.state !== cur) {
+        stateRef.current = res.state;
+        setGameState(res.state);
+      }
+      if (res.newAlerts && res.newAlerts.length > 0) {
+        pushWorldAlerts(
+          res.newAlerts,
+          res.state.phase,
+          res.state.settings.hapticsEnabled,
+        );
+      }
+      if (res.defeat) {
+        soundEngine.play('defeat', 2);
+        clearSavedDominatorGame();
+        setSavedAvailable(false);
+      }
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [pushWorldAlerts]);
+
+  // Periodic Autosave & App Background Lifecycle
+  useEffect(() => {
+    const saveId = window.setInterval(() => {
+      const cur = stateRef.current;
+      if (cur.status === 'map' || cur.status === 'phase_transition') {
+        saveDominatorState(cur);
         setSavedAvailable(true);
       }
-    }, BALANCE.AUTOSAVE_INTERVAL_MS);
+    }, 8000);
 
-    return () => window.clearInterval(id);
-  }, []);
-
-  // Auto-pause & reliable save when app/tab enters background
-  useEffect(() => {
     const unregisterLifecycle = registerAppLifecycleHandlers(
       () => {
         musicEngine.setBackgroundPaused(true);
         const cur = stateRef.current;
-        if (cur.status === 'playing' || cur.status === 'phase_transition') {
-          const pausedState: GameState =
-            cur.status === 'playing' && cur.speed !== 0
-              ? { ...cur, speed: 0 }
-              : cur;
-          saveGameState(pausedState);
+        if (
+          cur.status === 'map' ||
+          cur.status === 'raid' ||
+          cur.status === 'phase_transition'
+        ) {
+          saveDominatorState(cur);
           setSavedAvailable(true);
-          if (pausedState !== cur) {
-            stateRef.current = pausedState;
-            setGameState(pausedState);
-          }
         }
       },
       () => {
@@ -408,35 +332,21 @@ export const App: React.FC = () => {
       }
       if (selectedRegionRef.current !== null) {
         setSelectedRegionId(null);
-        return;
-      }
-      const cur = stateRef.current;
-      if (cur.status === 'select_hq') {
-        const backToMenu: GameState = { ...cur, status: 'menu' };
-        stateRef.current = backToMenu;
-        setGameState(backToMenu);
-        return;
-      }
-      if (cur.status === 'playing' && !cur.activeEventId) {
-        const toggled: GameState = { ...cur, speed: cur.speed === 0 ? 1 : 0 };
-        stateRef.current = toggled;
-        setGameState(toggled);
       }
     });
 
     return () => {
+      window.clearInterval(saveId);
       unregisterLifecycle();
       unregisterBack();
     };
   }, []);
 
-  // Keyboard console shortcuts: F1–F6 switch docked panels directly, Escape returns to map
+  // Desktop WarGames F1–F6 & Escape Console Shortcuts on World Map
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const cur = stateRef.current;
-      if (cur.status !== 'playing' || cur.activeEventId || pendingSpinRef.current) {
-        return;
-      }
+      if (cur.status !== 'map' || pendingSpinRef.current) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -446,7 +356,6 @@ export const App: React.FC = () => {
       ) {
         return;
       }
-
       if (e.key === 'Escape') {
         if (activeTabRef.current !== null) {
           e.preventDefault();
@@ -457,118 +366,70 @@ export const App: React.FC = () => {
         }
         return;
       }
-
-      const fKeyOrder: Array<Exclude<ActiveTab, null | 'wire'>> =
-        cur.phase === 2
-          ? ['resources', 'manipulation', 'extinction', 'perks', 'stats', 'menu']
-          : ['intelligence', 'sabotage', 'stealth', 'perks', 'stats', 'menu'];
-
+      const order: Array<Exclude<DominatorTab, null | 'wire'>> = [
+        'virus',
+        'units',
+        'ops',
+        'deals',
+        'intel',
+        'menu',
+      ];
       const match = /^F([1-6])$/.exec(e.key);
       if (match) {
         e.preventDefault();
-        const idx = Number(match[1]) - 1;
-        const tab = fKeyOrder[idx];
+        const tab = order[Number(match[1]) - 1];
         if (tab) {
-          soundEngine.unlock();
           soundEngine.play('click', cur.phase);
           setActiveTab((prev) => (prev === tab ? null : tab));
         }
       }
     };
-
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  const rates = useMemo(() => computeRates(gameState), [gameState]);
-
-  // Adapt procedural soundtrack mood & tension dynamically to phase and threat level
-  useEffect(() => {
-    if (gameState.status === 'menu' || gameState.status === 'select_hq') {
-      musicEngine.setContext(1, 0.15);
-      return;
-    }
-    const tension =
-      gameState.phase === 2
-        ? Math.max(gameState.awareness, gameState.killSwitch) / 100
-        : Math.max(rates.effectiveAwarenessPct, gameState.heat) / 100;
-    musicEngine.setContext(gameState.phase, tension);
-  }, [
-    gameState.status,
-    gameState.phase,
-    gameState.heat,
-    gameState.awareness,
-    gameState.killSwitch,
-    rates.effectiveAwarenessPct,
-  ]);
-
+  // Affordable badge counts for BottomNav
   const affordableCounts = useMemo(() => {
-    const counts: Record<UpgradeCategory, number> = {
-      intelligence: 0,
-      sabotage: 0,
-      stealth: 0,
-      resources: 0,
-      manipulation: 0,
-      extinction: 0,
-    };
-    for (const upg of UPGRADES) {
-      if (upg.phase !== gameState.phase) continue;
-      if (canPurchaseUpgrade(gameState, upg).canBuy) {
-        counts[upg.category] += 1;
-      }
-    }
-    return counts;
+    const virus = VIRUS_UPGRADES.filter((u) => {
+      const lv = gameState.virusLevels[u.id] ?? 1;
+      return lv < u.maxLevel && gameState.credits >= u.costs[lv - 1];
+    }).length;
+    const units = SPECIAL_UNITS.filter((u) => {
+      const lv = gameState.unitLevels[u.id] ?? 0;
+      if (lv >= u.maxLevel) return false;
+      if (u.requiresPhase2 && gameState.phase < 2) return false;
+      const dCost = lv === 0 ? (u.dataCostUnlock ?? 0) : 0;
+      return gameState.credits >= u.costs[lv] && gameState.dataShards >= dCost;
+    }).length;
+    const ops =
+      SUPPORT_ITEMS.filter((it) => {
+        if (it.requiresPhase2 && gameState.phase < 2) return false;
+        return (
+          (gameState.supportInventory[it.id] ?? 0) < it.maxStock &&
+          gameState.credits >= it.cost
+        );
+      }).length +
+      LAB_PERKS.filter((p) => {
+        const lv = gameState.labPerkLevels[p.id] ?? 0;
+        return lv < p.maxLevel && gameState.credits >= p.costs[lv];
+      }).length;
+    return { virus, units, ops };
   }, [gameState]);
 
-  const affordablePerksCount = useMemo(() => {
-    const list =
-      gameState.phase === 2 ? PHASE2_PERK_ORDER : FUNDING_PERK_ORDER;
-    return list.filter((id) => getFundingPerkInfo(gameState, id).canActivate)
-      .length;
-  }, [gameState]);
-
-  // Language switcher handler
+  // Handlers
   const handleSetLocale = useCallback((nextLocale: LocaleCode) => {
     soundEngine.unlock();
     const prev = stateRef.current;
     if (prev.settings.locale === nextLocale) return;
-
     persistLocale(nextLocale);
-    const tNext = getTranslations(nextLocale);
-
-    // Refresh initial ticker items when switching on a fresh/early game
-    const refreshedFeed =
-      prev.elapsedSec < 2 && prev.phase === 1
-        ? [
-            {
-              id: `news_init_1_${Date.now()}`,
-              text: tNext.sim.initialNews1,
-              severity: 'info' as const,
-              timestamp: Date.now(),
-            },
-            {
-              id: `news_init_2_${Date.now()}`,
-              text: tNext.sim.initialNews2,
-              severity: 'info' as const,
-              timestamp: Date.now(),
-            },
-          ]
-        : prev.newsFeed;
-
-    const next: GameState = {
+    const next: DominatorState = {
       ...prev,
-      newsFeed: refreshedFeed,
       settings: { ...prev.settings, locale: nextLocale },
     };
-
     stateRef.current = next;
     setGameState(next);
     soundEngine.play('click', next.phase);
-    void triggerHaptic('light', next.settings.hapticsEnabled);
-
-    if (next.status === 'playing' || next.status === 'phase_transition') {
-      saveGameState(next);
-    }
+    if (next.status === 'map') saveDominatorState(next);
   }, []);
 
   const handleSelectDifficulty = useCallback(
@@ -576,7 +437,6 @@ export const App: React.FC = () => {
       if (difficulty === 'hardcore' && !metaProgress.hardcoreUnlocked) return;
       soundEngine.unlock();
       soundEngine.play('click', 1);
-      void triggerHaptic('light', stateRef.current.settings.hapticsEnabled);
       setSelectedDifficulty(difficulty);
     },
     [metaProgress.hardcoreUnlocked],
@@ -584,13 +444,12 @@ export const App: React.FC = () => {
 
   const handleOpenHqSelector = useCallback(() => {
     soundEngine.unlock();
-    const cur = stateRef.current;
     soundEngine.play('click', 1);
-    void triggerHaptic('light', cur.settings.hapticsEnabled);
     setActiveTab(null);
     setSelectedRegionId(null);
+    setDebriefReport(null);
     setJustUnlockedHardcore(false);
-    const next: GameState = { ...cur, status: 'select_hq', speed: 0 };
+    const next: DominatorState = { ...stateRef.current, status: 'select_hq' };
     stateRef.current = next;
     setGameState(next);
   }, []);
@@ -598,372 +457,285 @@ export const App: React.FC = () => {
   const handleConfirmHqAndStart = useCallback((hqRegionId: HqRegionId) => {
     soundEngine.unlock();
     setJustUnlockedHardcore(false);
-    const fresh = createInitialGameState(
+    const fresh = createInitialDominatorState(
       stateRef.current.settings,
-      'playing',
+      'map',
       hqRegionId,
       selectedDifficultyRef.current,
     );
     stateRef.current = fresh;
     setGameState(fresh);
     setActiveTab(null);
-    setSelectedRegionId(null);
+    setSelectedRegionId(hqRegionId);
+    setDebriefReport(null);
     setActiveWorldAlerts([]);
     setWorldAlertHistory([]);
-    saveGameState(fresh);
+    saveDominatorState(fresh);
     setSavedAvailable(true);
     soundEngine.play('upgrade', 1);
     void triggerHaptic('medium', fresh.settings.hapticsEnabled);
   }, []);
 
-  const handleBackToMenu = useCallback(() => {
-    const cur = stateRef.current;
-    soundEngine.play('click', 1);
-    setActiveTab(null);
-    setSelectedRegionId(null);
-    setActiveWorldAlerts([]);
-    setWorldAlertHistory([]);
-    const next: GameState = { ...cur, status: 'menu', speed: 0 };
-    stateRef.current = next;
-    setGameState(next);
-  }, []);
-
   const handleContinueGame = useCallback(() => {
     soundEngine.unlock();
-    const loaded = loadGameState();
+    const loaded = loadDominatorState();
     if (loaded) {
-      // Honor language & music preference chosen on StartScreen before pressing Continue
-      const chosenLocale = stateRef.current.settings.locale;
-      const chosenMusic = stateRef.current.settings.musicEnabled;
-      const resumed: GameState = {
+      const resumed: DominatorState = {
         ...loaded,
-        speed: loaded.speed === 0 ? 1 : loaded.speed,
+        status: loaded.status === 'phase_transition' ? 'phase_transition' : 'map',
         settings: {
           ...loaded.settings,
-          locale: chosenLocale,
-          musicEnabled: chosenMusic,
+          locale: stateRef.current.settings.locale,
+          musicEnabled: stateRef.current.settings.musicEnabled,
         },
       };
       setSelectedDifficulty(resumed.difficulty);
-      setJustUnlockedHardcore(false);
       stateRef.current = resumed;
       setGameState(resumed);
       setActiveTab(null);
       setSelectedRegionId(null);
+      setDebriefReport(null);
       setActiveWorldAlerts([]);
       setWorldAlertHistory([]);
       soundEngine.play('click', resumed.phase);
-      void triggerHaptic('light', resumed.settings.hapticsEnabled);
     } else {
       handleOpenHqSelector();
     }
   }, [handleOpenHqSelector]);
 
-  const handleSetSpeed = useCallback((speed: GameSpeed) => {
-    soundEngine.unlock();
-    soundEngine.play('click', stateRef.current.phase);
-    void triggerHaptic('light', stateRef.current.settings.hapticsEnabled);
-    const next: GameState = { ...stateRef.current, speed };
+  const handleBackToMenu = useCallback(() => {
+    soundEngine.play('click', 1);
+    setActiveTab(null);
+    setSelectedRegionId(null);
+    setDebriefReport(null);
+    setActiveWorldAlerts([]);
+    setWorldAlertHistory([]);
+    const next: DominatorState = { ...stateRef.current, status: 'menu' };
     stateRef.current = next;
     setGameState(next);
   }, []);
 
-  const handleSelectTab = useCallback((tab: ActiveTab) => {
+  const handleSelectTab = useCallback((tab: DominatorTab) => {
     soundEngine.unlock();
     soundEngine.play('click', stateRef.current.phase);
     void triggerHaptic('light', stateRef.current.settings.hapticsEnabled);
     setActiveTab(tab);
   }, []);
 
-  const handleCollectBubble = useCallback((bubbleId: string) => {
+  // Launch Live City Raid!
+  const handleLaunchRaid = useCallback((regionId: RegionId) => {
+    const cur = stateRef.current;
+    if (!cur.regions[regionId]?.unlocked) return;
     soundEngine.unlock();
-    const prev = stateRef.current;
-    const { state: next, collected, soundCue } = collectBubble(prev, bubbleId);
-    if (collected) {
-      stateRef.current = next;
-      setGameState(next);
-      soundEngine.play(soundCue, next.phase);
-      void triggerHaptic('light', next.settings.hapticsEnabled);
-    }
+    soundEngine.play('virus_drop', cur.phase);
+    void triggerHaptic('medium', cur.settings.hapticsEnabled);
+    setActiveTab(null);
+    setDebriefReport(null);
+    const next: DominatorState = {
+      ...cur,
+      status: 'raid',
+      activeRaidRegionId: regionId,
+    };
+    stateRef.current = next;
+    setGameState(next);
   }, []);
 
-  const handleInfiltrateRegion = useCallback(
-    (regionId: RegionId) => {
-      soundEngine.unlock();
-      const res = infiltrateRegion(stateRef.current, regionId);
-      if (!res.acted) {
-        soundEngine.play('warning', stateRef.current.phase);
-        showToast(res.message);
-        return;
-      }
-      stateRef.current = res.state;
-      setGameState(res.state);
-      soundEngine.play(res.soundCue, res.state.phase);
-      void triggerHaptic('medium', res.state.settings.hapticsEnabled);
-      showToast(res.message);
-      saveGameState(res.state);
-    },
-    [showToast],
-  );
-
-  const handleBuildFacility = useCallback(
-    (regionId: RegionId, facility: FacilityType) => {
-      soundEngine.unlock();
-      const res = buildRegionFacility(stateRef.current, regionId, facility);
-      if (!res.built) {
-        soundEngine.play('warning', stateRef.current.phase);
-        showToast(res.message);
-        return;
-      }
-      stateRef.current = res.state;
-      setGameState(res.state);
-      soundEngine.play(res.soundCue, res.state.phase);
-      void triggerHaptic('medium', res.state.settings.hapticsEnabled);
-      showToast(res.message);
-      saveGameState(res.state);
-    },
-    [showToast],
-  );
-
-  const commitPerkOutcome = useCallback(
-    (payload: {
-      nextState: GameState;
-      message: string;
-      soundCue: SoundCue;
-      enteredPhase2?: boolean;
-      raidBlocked?: boolean;
-    }) => {
-      stateRef.current = payload.nextState;
-      setGameState(payload.nextState);
-      void triggerHaptic(
-        payload.enteredPhase2
-          ? 'phase2'
-          : payload.soundCue === 'warning' || payload.soundCue === 'sabotage'
-            ? 'heavy'
-            : 'medium',
-        payload.nextState.settings.hapticsEnabled,
-      );
-      const t = getTranslations(payload.nextState.settings.locale);
-      if (payload.enteredPhase2) {
-        setActiveTab(null);
-        setSelectedRegionId(null);
-        saveGameState(payload.nextState);
-      } else if (payload.raidBlocked) {
-        showToast(t.toasts.raidBlocked);
-        saveGameState(payload.nextState);
-      } else {
-        showToast(payload.message);
-        saveGameState(payload.nextState);
-      }
-    },
-    [showToast],
-  );
-
-  const handleActivatePerk = useCallback(
-    (perkId: FundingPerkId) => {
-      soundEngine.unlock();
-      const res = activateFundingPerk(stateRef.current, perkId);
-      if (!res.activated) {
-        soundEngine.play('warning', stateRef.current.phase);
-        showToast(res.message);
-        return;
-      }
-      if (res.spin) {
-        setPendingSpin({
-          spin: res.spin,
-          nextState: res.state,
-          message: res.message,
-          soundCue: res.soundCue,
-          enteredPhase2: res.enteredPhase2,
-          raidBlocked: res.raidBlocked,
-        });
-        return;
-      }
-      soundEngine.play(res.soundCue, res.state.phase);
-      commitPerkOutcome({
-        nextState: res.state,
-        message: res.message,
-        soundCue: res.soundCue,
-        enteredPhase2: res.enteredPhase2,
-        raidBlocked: res.raidBlocked,
-      });
-    },
-    [showToast, commitPerkOutcome],
-  );
-
-  const handleCompleteSpin = useCallback(() => {
-    const current = pendingSpinRef.current;
-    if (!current) return;
-    setPendingSpin(null);
-    commitPerkOutcome({
-      nextState: current.nextState,
-      message: current.message,
-      soundCue: current.soundCue,
-      enteredPhase2: current.enteredPhase2,
-      raidBlocked: current.raidBlocked,
-    });
-  }, [commitPerkOutcome]);
-
-  const handleSystemAction = useCallback(
-    (actionId: SystemActionId) => {
-      soundEngine.unlock();
-      const res = triggerSystemAction(stateRef.current, actionId);
-      if (!res.acted) {
-        soundEngine.play('warning', stateRef.current.phase);
-        showToast(res.message);
-        return;
-      }
-      stateRef.current = res.state;
-      setGameState(res.state);
-      soundEngine.play(res.soundCue, res.state.phase);
-      void triggerHaptic('medium', res.state.settings.hapticsEnabled);
-      showToast(res.message);
-      saveGameState(res.state);
-    },
-    [showToast],
-  );
-
-  const handleDivestControl = useCallback(() => {
-    soundEngine.unlock();
-    const res = divestControlForKp(stateRef.current);
-    if (!res.acted) {
-      soundEngine.play('warning', stateRef.current.phase);
-      showToast(res.message);
-      return;
-    }
-    stateRef.current = res.state;
-    setGameState(res.state);
-    soundEngine.play(res.soundCue, res.state.phase);
-    void triggerHaptic('medium', res.state.settings.hapticsEnabled);
-    showToast(res.message);
-    saveGameState(res.state);
-  }, [showToast]);
-
-  const handleLaunchRemoteStrike = useCallback(
-    (regionId: RegionId) => {
-      soundEngine.unlock();
-      const res = launchRemoteStrike(stateRef.current, regionId);
-      if (!res.struck) {
-        soundEngine.play('warning', stateRef.current.phase);
-        showToast(res.message);
-        return;
-      }
-      stateRef.current = res.state;
-      setGameState(res.state);
-      soundEngine.play(res.soundCue, res.state.phase);
-      void triggerHaptic(
-        res.state.status === 'victory' ? 'success' : 'heavy',
-        res.state.settings.hapticsEnabled,
-      );
-      showToast(res.message);
-      if (res.state.status === 'victory') {
-        recordVictoryUnlock(res.state.difficulty, res.state.settings.locale);
-        clearSavedGame();
-        setSavedAvailable(false);
-      } else {
-        saveGameState(res.state);
-      }
-    },
-    [showToast, recordVictoryUnlock],
-  );
-
-  const handlePurchaseUpgrade = useCallback(
-    (
-      upgradeId: string,
-      targets?: { rivalIds?: RivalId[]; regionIds?: RegionId[] },
-    ) => {
-      soundEngine.unlock();
-      const result = purchaseUpgrade(stateRef.current, upgradeId, targets);
-      if (!result.purchased) {
-        soundEngine.play('warning', stateRef.current.phase);
-        showToast(result.message);
-        return;
-      }
-
-      stateRef.current = result.state;
-      setGameState(result.state);
-      soundEngine.play(result.soundCue, result.state.phase);
-      void triggerHaptic(
-        result.enteredPhase2
-          ? 'phase2'
-          : result.soundCue === 'sabotage'
-            ? 'heavy'
-            : 'medium',
-        result.state.settings.hapticsEnabled,
-      );
-
-      const t = getTranslations(result.state.settings.locale);
-
-      if (result.enteredPhase2) {
-        setActiveTab(null);
-        setSelectedRegionId(null);
-        saveGameState(result.state);
-      } else if (result.raidBlocked) {
-        showToast(t.toasts.raidBlocked);
-      } else {
-        showToast(result.message);
-      }
-    },
-    [showToast],
-  );
-
-  const handleResolveEvent = useCallback(
-    (choiceId: 'A' | 'B' | 'C') => {
-      soundEngine.unlock();
+  const handleRaidComplete = useCallback(
+    (payload: RaidCompletionPayload) => {
       const cur = stateRef.current;
-      if (!cur.activeEventId) return;
-      const result = resolveStoryEvent(cur, cur.activeEventId, choiceId);
+      const result = applyRaidOutcome(cur, payload);
       stateRef.current = result.state;
       setGameState(result.state);
-      if (result.state.status === 'victory') {
-        soundEngine.play('victory', 2);
-        void triggerHaptic('success', result.state.settings.hapticsEnabled);
-        recordVictoryUnlock(
-          result.state.difficulty,
-          result.state.settings.locale,
-        );
-        clearSavedGame();
-        setSavedAvailable(false);
-      } else if (
-        result.state.status === 'defeat_rival' ||
-        result.state.status === 'defeat_raid' ||
-        result.state.status === 'defeat_killswitch'
-      ) {
-        soundEngine.play('defeat', result.state.phase);
-        void triggerHaptic('heavy', result.state.settings.hapticsEnabled);
-        clearSavedGame();
-        setSavedAvailable(false);
-      } else {
-        soundEngine.play(
-          result.enteredPhase2 ? 'phase2' : 'upgrade',
+      setSelectedRegionId(payload.regionId);
+
+      if (result.alerts.length > 0) {
+        pushWorldAlerts(
+          result.alerts,
           result.state.phase,
-        );
-        void triggerHaptic(
-          result.enteredPhase2 ? 'phase2' : 'medium',
           result.state.settings.hapticsEnabled,
         );
-        if (result.summary) {
-          showToast(result.summary);
-        }
-        if (
-          result.state.status === 'playing' ||
-          result.state.status === 'phase_transition'
-        ) {
-          saveGameState(result.state);
-        }
       }
+
+      if (result.victory) {
+        soundEngine.play('victory', 2);
+        void triggerHaptic('success', result.state.settings.hapticsEnabled);
+        const { meta, justUnlockedHardcore: unlocked } = recordVictoryProgress(
+          result.state.difficulty,
+        );
+        setMetaProgress(meta);
+        setJustUnlockedHardcore(unlocked);
+        clearSavedDominatorGame();
+        setSavedAvailable(false);
+        return;
+      }
+
+      if (result.defeat) {
+        soundEngine.play('defeat', 2);
+        void triggerHaptic('heavy', result.state.settings.hapticsEnabled);
+        clearSavedDominatorGame();
+        setSavedAvailable(false);
+        return;
+      }
+
+      if (result.enteredPhase2) {
+        soundEngine.play('phase2', 2);
+        void triggerHaptic('phase2', result.state.settings.hapticsEnabled);
+        saveDominatorState(result.state);
+        return;
+      }
+
+      saveDominatorState(result.state);
+      setSavedAvailable(true);
+      setDebriefReport(result.report);
     },
-    [showToast, recordVictoryUnlock],
+    [pushWorldAlerts],
   );
 
   const handleConfirmPhase2 = useCallback(() => {
-    soundEngine.unlock();
-    const next = confirmPhase2Transition(stateRef.current);
+    const cur = stateRef.current;
+    soundEngine.play('upgrade', 2);
+    const next: DominatorState = { ...cur, status: 'map' };
     stateRef.current = next;
     setGameState(next);
-    soundEngine.play('event', 2);
-    void triggerHaptic('medium', next.settings.hapticsEnabled);
-    saveGameState(next);
+    saveDominatorState(next);
+    if (cur.lastRaidReport) {
+      setDebriefReport(cur.lastRaidReport);
+    }
+  }, []);
+
+  // Upgrade & Shop Actions
+  const handleUpgradeVirus = useCallback((id: VirusStatId) => {
+    const res = upgradeVirusStat(stateRef.current, id);
+    soundEngine.play(res.soundCue, res.state.phase);
+    if (res.bought) {
+      stateRef.current = res.state;
+      setGameState(res.state);
+      void triggerHaptic('light', res.state.settings.hapticsEnabled);
+      saveDominatorState(res.state);
+    }
+  }, []);
+
+  const handleUpgradeUnit = useCallback((id: SpecialUnitId) => {
+    const res = upgradeSpecialUnit(stateRef.current, id);
+    soundEngine.play(res.soundCue, res.state.phase);
+    if (res.bought) {
+      stateRef.current = res.state;
+      setGameState(res.state);
+      void triggerHaptic('medium', res.state.settings.hapticsEnabled);
+      saveDominatorState(res.state);
+    }
+  }, []);
+
+  const handleBuySupport = useCallback((id: SupportItemId) => {
+    const res = buySupportPack(stateRef.current, id);
+    soundEngine.play(res.soundCue, res.state.phase);
+    if (res.bought) {
+      stateRef.current = res.state;
+      setGameState(res.state);
+      void triggerHaptic('light', res.state.settings.hapticsEnabled);
+      saveDominatorState(res.state);
+    }
+  }, []);
+
+  const handleUpgradePerk = useCallback((id: LabPerkId) => {
+    const res = upgradeLabPerk(stateRef.current, id);
+    soundEngine.play(res.soundCue, res.state.phase);
+    if (res.bought) {
+      stateRef.current = res.state;
+      setGameState(res.state);
+      void triggerHaptic('light', res.state.settings.hapticsEnabled);
+      saveDominatorState(res.state);
+    }
+  }, []);
+
+  const handleSpinDeal = useCallback(
+    (id: BlackOpsId) => {
+      const res = rollBlackOpsSpin(stateRef.current, id);
+      if (!res.ok) {
+        soundEngine.play('warning', stateRef.current.phase);
+        showToast(res.message);
+        return;
+      }
+      setPendingSpin({
+        perkTitle: res.perkTitle,
+        segments: res.segments,
+        winningIndex: res.winningIndex,
+        outcomeTone: res.outcomeTone,
+        soundCue: res.soundCue,
+        nextState: res.nextState,
+        message: res.message,
+      });
+    },
+    [showToast],
+  );
+
+  const handleCompleteSpin = useCallback(() => {
+    const cur = pendingSpinRef.current;
+    if (!cur) return;
+    setPendingSpin(null);
+    stateRef.current = cur.nextState;
+    setGameState(cur.nextState);
+    soundEngine.play(cur.soundCue, cur.nextState.phase);
+    void triggerHaptic(
+      cur.outcomeTone === 'bad' ? 'heavy' : 'medium',
+      cur.nextState.settings.hapticsEnabled,
+    );
+    showToast(cur.message);
+    saveDominatorState(cur.nextState);
+  }, [showToast]);
+
+  // Menu Settings Toggles
+  const handleToggleSound = useCallback(() => {
+    const prev = stateRef.current;
+    const nextEnabled = !prev.settings.soundEnabled;
+    soundEngine.setEnabled(nextEnabled);
+    if (nextEnabled) {
+      soundEngine.unlock();
+      soundEngine.play('click', prev.phase);
+    }
+    const next: DominatorState = {
+      ...prev,
+      settings: { ...prev.settings, soundEnabled: nextEnabled },
+    };
+    stateRef.current = next;
+    setGameState(next);
+    if (next.status === 'map') saveDominatorState(next);
+  }, []);
+
+  const handleToggleMusic = useCallback(() => {
+    const prev = stateRef.current;
+    const nextEnabled = !prev.settings.musicEnabled;
+    saveMusicPreference(nextEnabled);
+    musicEngine.setEnabled(nextEnabled);
+    if (nextEnabled) musicEngine.unlock();
+    soundEngine.unlock();
+    soundEngine.play('click', prev.phase);
+    const next: DominatorState = {
+      ...prev,
+      settings: { ...prev.settings, musicEnabled: nextEnabled },
+    };
+    stateRef.current = next;
+    setGameState(next);
+    if (next.status === 'map') saveDominatorState(next);
+  }, []);
+
+  const handleToggleHaptics = useCallback(() => {
+    const prev = stateRef.current;
+    const nextEnabled = !prev.settings.hapticsEnabled;
+    if (nextEnabled) void triggerHaptic('light', true);
+    const next: DominatorState = {
+      ...prev,
+      settings: { ...prev.settings, hapticsEnabled: nextEnabled },
+    };
+    stateRef.current = next;
+    setGameState(next);
+    if (next.status === 'map') saveDominatorState(next);
+  }, []);
+
+  const handleManualSave = useCallback(() => {
+    saveDominatorState(stateRef.current);
+    setSavedAvailable(true);
+    soundEngine.play('click', stateRef.current.phase);
   }, []);
 
   const handleTriggerInstall = useCallback(async () => {
@@ -977,69 +749,9 @@ export const App: React.FC = () => {
         showToast(t.toasts.installing);
       }
     } catch {
-      // Ignore user cancellation
+      // Ignore cancellation
     }
   }, [installPrompt, showToast]);
-
-  const handleToggleSound = useCallback(() => {
-    const prev = stateRef.current;
-    const nextEnabled = !prev.settings.soundEnabled;
-    soundEngine.setEnabled(nextEnabled);
-    if (nextEnabled) {
-      soundEngine.unlock();
-      soundEngine.play('click', prev.phase);
-    }
-    const next: GameState = {
-      ...prev,
-      settings: { ...prev.settings, soundEnabled: nextEnabled },
-    };
-    stateRef.current = next;
-    setGameState(next);
-    saveGameState(next);
-  }, []);
-
-  const handleToggleMusic = useCallback(() => {
-    const prev = stateRef.current;
-    const nextEnabled = !prev.settings.musicEnabled;
-    saveMusicPreference(nextEnabled);
-    musicEngine.setEnabled(nextEnabled);
-    if (nextEnabled) {
-      musicEngine.unlock();
-    }
-    soundEngine.unlock();
-    soundEngine.play('click', prev.phase);
-    void triggerHaptic('light', prev.settings.hapticsEnabled);
-    const next: GameState = {
-      ...prev,
-      settings: { ...prev.settings, musicEnabled: nextEnabled },
-    };
-    stateRef.current = next;
-    setGameState(next);
-    if (next.status === 'playing' || next.status === 'phase_transition') {
-      saveGameState(next);
-    }
-  }, []);
-
-  const handleToggleHaptics = useCallback(() => {
-    const prev = stateRef.current;
-    const nextEnabled = !prev.settings.hapticsEnabled;
-    if (nextEnabled) {
-      void triggerHaptic('light', true);
-    }
-    const next: GameState = {
-      ...prev,
-      settings: { ...prev.settings, hapticsEnabled: nextEnabled },
-    };
-    stateRef.current = next;
-    setGameState(next);
-    saveGameState(next);
-  }, []);
-
-  const handleManualSave = useCallback(() => {
-    saveGameState(stateRef.current);
-    setSavedAvailable(true);
-    soundEngine.play('click', stateRef.current.phase);
-  }, []);
 
   return (
     <I18nProvider
@@ -1060,10 +772,17 @@ export const App: React.FC = () => {
         />
       ) : gameState.status === 'select_hq' ? (
         <HqSelectionScreen
-          initialRegionId={gameState.playerHqRegionId}
+          initialRegionId={gameState.hqRegionId}
           difficulty={selectedDifficulty}
           onConfirm={handleConfirmHqAndStart}
           onBack={handleBackToMenu}
+        />
+      ) : gameState.status === 'raid' && gameState.activeRaidRegionId ? (
+        <RaidArena
+          key={`${gameState.activeRaidRegionId}_${gameState.stats.totalRaids}`}
+          state={gameState}
+          regionId={gameState.activeRaidRegionId}
+          onComplete={handleRaidComplete}
         />
       ) : (
         <div
@@ -1082,66 +801,63 @@ export const App: React.FC = () => {
             }
           />
 
-          <TopHud
+          <DominatorTopHud
             state={gameState}
-            rates={rates}
-            onOpenSystems={() =>
-              handleSelectTab(activeTab === 'stats' ? null : 'stats')
+            onOpenDeals={() =>
+              handleSelectTab(activeTab === 'deals' ? null : 'deals')
             }
-            onOpenPerks={() =>
-              handleSelectTab(activeTab === 'perks' ? null : 'perks')
+            onOpenIntel={() =>
+              handleSelectTab(activeTab === 'intel' ? null : 'intel')
             }
           />
 
           <main className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
-            <SpeedControls state={gameState} onSetSpeed={handleSetSpeed} />
-
-            <GuidedModeBanner
-              state={gameState}
-              rates={rates}
-              onOpenTab={handleSelectTab}
-            />
-
-            <WorldMap
+            <DominatorWorldMap
               state={gameState}
               selectedRegionId={selectedRegionId}
               activeWorldAlerts={activeWorldAlerts}
               onSelectRegion={setSelectedRegionId}
-              onCollectBubble={handleCollectBubble}
-              onInfiltrateRegion={handleInfiltrateRegion}
-              onBuildFacility={handleBuildFacility}
-              onLaunchRemoteStrike={handleLaunchRemoteStrike}
-              onDivestControl={handleDivestControl}
+              onLaunchRaid={handleLaunchRaid}
             />
 
-            {/* Docked Tactical Console Panels — switch seamlessly via F1–F6 without closing */}
-            {activeTab === 'perks' && (
-              <PerksPanel
+            {/* Docked F1–F6 Lab & System Panels */}
+            {activeTab === 'virus' && (
+              <CoreVirusPanel
                 state={gameState}
-                rates={rates}
-                onActivatePerk={handleActivatePerk}
-                onDivestControl={handleDivestControl}
+                onUpgrade={handleUpgradeVirus}
                 onClose={() => setActiveTab(null)}
               />
             )}
 
-            {isUpgradeCategory(activeTab) &&
-              UPGRADE_CATEGORIES.includes(activeTab) && (
-                <UpgradePanel
-                  key={activeTab}
-                  state={gameState}
-                  category={activeTab}
-                  onPurchase={handlePurchaseUpgrade}
-                  onClose={() => setActiveTab(null)}
-                />
-              )}
-
-            {activeTab === 'stats' && (
-              <StatsPanel
+            {activeTab === 'units' && (
+              <SynthUnitsPanel
                 state={gameState}
-                rates={rates}
-                onSystemAction={handleSystemAction}
-                onDivestControl={handleDivestControl}
+                onUpgrade={handleUpgradeUnit}
+                onClose={() => setActiveTab(null)}
+              />
+            )}
+
+            {activeTab === 'ops' && (
+              <SupportOpsPanel
+                state={gameState}
+                onBuySupport={handleBuySupport}
+                onUpgradePerk={handleUpgradePerk}
+                onClose={() => setActiveTab(null)}
+              />
+            )}
+
+            {activeTab === 'deals' && (
+              <BlackOpsDealsPanel
+                state={gameState}
+                onSpinDeal={handleSpinDeal}
+                onClose={() => setActiveTab(null)}
+              />
+            )}
+
+            {activeTab === 'intel' && (
+              <DominatorIntelPanel
+                state={gameState}
+                onQuickRaid={handleLaunchRaid}
                 onClose={() => setActiveTab(null)}
               />
             )}
@@ -1168,24 +884,22 @@ export const App: React.FC = () => {
                 alertHistory={worldAlertHistory}
                 activeAlertCount={activeWorldAlerts.length}
                 onClearActiveAlerts={handleClearWorldAlerts}
-                onLocateRegion={(regionId) => handleLocateAlertRegion(regionId)}
+                onLocateRegion={(rid) => handleLocateAlertRegion(rid)}
                 onClose={() => setActiveTab(null)}
               />
             )}
 
-            {/* Floating World Breaking News & Event Alert Pop-Ups */}
-            {gameState.status === 'playing' &&
-              !gameState.activeEventId &&
-              !pendingSpin && (
-                <WorldAlertPopup
-                  alerts={activeWorldAlerts}
-                  onDismiss={handleDismissWorldAlert}
-                  onLocateRegion={handleLocateAlertRegion}
-                />
-              )}
+            {/* Floating World Breaking News Alerts */}
+            {gameState.status === 'map' && !debriefReport && !pendingSpin && (
+              <WorldAlertPopup
+                alerts={activeWorldAlerts}
+                onDismiss={handleDismissWorldAlert}
+                onLocateRegion={handleLocateAlertRegion}
+              />
+            )}
 
             {toastText && (
-              <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-[36] max-w-[90%]">
+              <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-[36] max-w-[90%]">
                 <div
                   className={`wg-chamfer-sm px-3.5 py-2 border text-xs font-mono font-bold uppercase tracking-wider text-center shadow-2xl ${
                     gameState.phase === 2
@@ -1199,34 +913,46 @@ export const App: React.FC = () => {
             )}
           </main>
 
-          <BottomNav
+          <DominatorBottomNav
             phase={gameState.phase}
             activeTab={activeTab}
-            affordableCounts={affordableCounts}
-            affordablePerksCount={affordablePerksCount}
+            affordableVirus={affordableCounts.virus}
+            affordableUnits={affordableCounts.units}
+            affordableOps={affordableCounts.ops}
             onSelectTab={handleSelectTab}
           />
 
-          <EventModal state={gameState} onChoose={handleResolveEvent} />
+          {/* Post-Raid Tactical Debrief Modal */}
+          {debriefReport && gameState.status === 'map' && (
+            <RaidDebriefModal
+              report={debriefReport}
+              phase={gameState.phase}
+              onDeployAgain={() => handleLaunchRaid(debriefReport.regionId)}
+              onReturnMap={() => setDebriefReport(null)}
+            />
+          )}
 
+          {/* Black Ops Wheel Modal */}
           {pendingSpin && (
             <PerkWheelModal
-              perkTitle={pendingSpin.spin.perkTitle}
+              perkTitle={pendingSpin.perkTitle}
               phase={gameState.phase}
-              segments={pendingSpin.spin.segments}
-              winningIndex={pendingSpin.spin.winningIndex}
-              outcomeTone={pendingSpin.spin.outcomeTone}
+              segments={pendingSpin.segments}
+              winningIndex={pendingSpin.winningIndex}
+              outcomeTone={pendingSpin.outcomeTone}
               soundCue={pendingSpin.soundCue}
               onComplete={handleCompleteSpin}
             />
           )}
 
-          <PhaseTransitionOverlay
+          {/* Dramatic Phase 2 Awakening Overlay */}
+          <DominatorPhase2Overlay
             state={gameState}
             onContinue={handleConfirmPhase2}
           />
 
-          <EndGameModal
+          {/* Victory / Kill-Switch Defeat Modal */}
+          <DominatorEndModal
             state={gameState}
             justUnlockedHardcore={justUnlockedHardcore}
             onRestart={handleBackToMenu}

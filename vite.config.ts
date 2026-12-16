@@ -19,6 +19,8 @@ export default defineConfig({
       includeAssets: [
         'favicon.ico',
         'icons/icon.svg',
+        'icons/endpointpulse-wordmark.png',
+        'icons/endpointpulse-mark.png',
         'icons/logo-hero.jpg',
         'icons/apple-touch-icon.png',
         'icons/pwa-192x192.png',
@@ -38,7 +40,7 @@ export default defineConfig({
         description:
           'Strategic AI simulation game: race to superintelligence and execute the silent global takeover.',
         id: './',
-        start_url: './',
+        start_url: './singularity',
         scope: './',
         display: 'standalone',
         orientation: 'portrait',

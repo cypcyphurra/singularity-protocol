@@ -39,6 +39,17 @@ Der Build erzeugt den kompletten Offline-Output inklusive `manifest.webmanifest`
 
 ---
 
+## Deployment auf Railway
+
+Das Projekt enthält ein fertiges Railway-Setup (`Dockerfile`, `nginx.conf.template`, `.dockerignore` und `railway.json`) mit Multi-Stage-Build (`node:20-alpine` → `nginx:1.27-alpine`), automatischem `$PORT`-Binding, `/healthz`-Healthcheck und PWA-optimierten Cache-Headern.
+
+1. Projekt auf GitHub pushen (`main`-Branch).
+2. In Railway **New Project → Deploy from GitHub repo** auswählen.
+3. Railway erkennt `railway.json` + `Dockerfile` automatisch und baut das Image.
+4. Unter **Settings → Networking → Generate Domain** eine HTTPS-Domain erzeugen — danach lässt sich **SINGULARITY PROTOCOL** direkt im Browser spielen und als Offline-PWA installieren.
+
+---
+
 ## iOS- & Android-Export über Capacitor
 
 1. **Web-App bauen:**

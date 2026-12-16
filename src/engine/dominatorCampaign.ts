@@ -927,10 +927,10 @@ export function rollBlackOpsSpin(
 
   if (dealId === 'lobby_spin') {
     const segments: PerkWheelSegment[] = [
-      { label: '-12% AWR', detail: '-10% KS', weight: 30, tone: 'neutral' },
-      { label: '-18% AWR', detail: '-15% KS', weight: 35, tone: 'good' },
-      { label: '-24% AWR', detail: '-20% KS', weight: 23, tone: 'good' },
-      { label: '-30% JACKPOT', detail: '-25% KS', weight: 12, tone: 'jackpot' },
+      { id: 'l1', shortLabel: '-12% AWR', detailText: '-10% KS', weight: 30, tone: 'neutral' },
+      { id: 'l2', shortLabel: '-18% AWR', detailText: '-15% KS', weight: 35, tone: 'good' },
+      { id: 'l3', shortLabel: '-24% AWR', detailText: '-20% KS', weight: 23, tone: 'good' },
+      { id: 'l4', shortLabel: '-30% JACKPOT', detailText: '-25% KS', weight: 12, tone: 'jackpot' },
     ];
     const idx = pickWeighted(segments);
     const awrDrops = [12, 18, 24, 30];
@@ -953,9 +953,9 @@ export function rollBlackOpsSpin(
 
   if (dealId === 'jensen_chip') {
     const segments: PerkWheelSegment[] = [
-      { label: 'CHIP JACKPOT', detail: '+$420M · +20 DATA', weight: 33.4, tone: 'jackpot' },
-      { label: 'AFFAIR LEAK', detail: '+18% AWR', weight: 33.3, tone: 'bad' },
-      { label: 'PR SCANDAL', detail: '+20% AWR', weight: 33.3, tone: 'bad' },
+      { id: 'j1', shortLabel: 'CHIP JACKPOT', detailText: '+$420M · +20 DATA', weight: 33.4, tone: 'jackpot' },
+      { id: 'j2', shortLabel: 'AFFAIR LEAK', detailText: '+18% AWR', weight: 33.3, tone: 'bad' },
+      { id: 'j3', shortLabel: 'PR SCANDAL', detailText: '+20% AWR', weight: 33.3, tone: 'bad' },
     ];
     const idx = pickWeighted(segments);
     if (idx === 0) {
@@ -992,10 +992,10 @@ export function rollBlackOpsSpin(
 
   // supply_drop
   const segments: PerkWheelSegment[] = [
-    { label: '3× EMP', detail: 'SHOCK PACK', weight: 30, tone: 'good' },
-    { label: '3× LURE', detail: 'DEEPFAKE PACK', weight: 28, tone: 'good' },
-    { label: '3× OVERCLOCK', detail: 'SURGE PACK', weight: 24, tone: 'good' },
-    { label: '2× ORBITAL', detail: 'PLASMA BEAM!', weight: 18, tone: 'jackpot' },
+    { id: 's1', shortLabel: '3× EMP', detailText: 'SHOCK PACK', weight: 30, tone: 'good' },
+    { id: 's2', shortLabel: '3× LURE', detailText: 'DEEPFAKE PACK', weight: 28, tone: 'good' },
+    { id: 's3', shortLabel: '3× OVERCLOCK', detailText: 'SURGE PACK', weight: 24, tone: 'good' },
+    { id: 's4', shortLabel: '2× ORBITAL', detailText: 'PLASMA BEAM!', weight: 18, tone: 'jackpot' },
   ];
   const idx = pickWeighted(segments);
   const rewardKeys: SupportItemId[] = [
@@ -1019,6 +1019,6 @@ export function rollBlackOpsSpin(
     winningIndex: idx,
     outcomeTone: segments[idx].tone,
     soundCue: idx === 3 ? 'victory' : 'upgrade',
-    message: `Armory Drop delivered: +${amount}× ${segments[idx].label}!`,
+    message: `Armory Drop delivered: +${amount}× ${segments[idx].shortLabel}!`,
   };
 }
