@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   CheckCircle2,
   Coins,
@@ -14,7 +14,7 @@ import {
 import {
   COUNTRY_STAGE_MAP,
   DOMINATOR_UI,
-} from '../config/dominatorData';
+} from './data';
 import {
   CYBER_BACKBONE_LINKS,
   HQ_LOCATION_MAP,
@@ -27,7 +27,7 @@ import {
   WORLD_REGION_OUTLINES,
 } from '../config/worldMapPaths';
 import { useI18n } from '../i18n';
-import type { DominatorState } from '../types/dominator';
+import type { DominatorState } from './types';
 import type { RegionId, WorldAlertItem } from '../types/game';
 
 interface DominatorWorldMapProps {

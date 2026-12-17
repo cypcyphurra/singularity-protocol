@@ -1,4 +1,4 @@
-import type {
+﻿import type {
   DifficultyId,
   GamePhase,
   GameSettings,
@@ -6,7 +6,7 @@ import type {
   LocaleCode,
   NewsItem,
   RegionId,
-} from './game';
+} from '../types/game';
 
 export type VirusStatId =
   | 'radius'

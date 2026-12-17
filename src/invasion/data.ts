@@ -1,10 +1,10 @@
-import type {
+﻿import type {
   CountryStageConfig,
   LabPerkId,
   SpecialUnitId,
   SupportItemId,
   VirusStatId,
-} from '../types/dominator';
+} from './types';
 import type { DifficultyId, LocaleCode, RegionId } from '../types/game';
 
 export const DOMINATOR_STORAGE_KEY = 'singularity_dominator_save_v1';

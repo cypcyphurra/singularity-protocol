@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   AlertTriangle,
   Coins,
@@ -7,9 +7,9 @@ import {
   Globe,
   ShieldAlert,
 } from 'lucide-react';
-import { DOMINATOR_UI } from '../config/dominatorData';
+import { DOMINATOR_UI } from './data';
 import { useI18n } from '../i18n';
-import type { DominatorState } from '../types/dominator';
+import type { DominatorState } from './types';
 import { formatInteger } from '../utils/storage';
 
 interface DominatorTopHudProps {

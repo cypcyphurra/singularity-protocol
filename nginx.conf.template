@@ -59,11 +59,12 @@ server {
         add_header X-Content-Type-Options "nosniff" always;
     }
 
-    # Normalize /singularity/ and /play so relative ./assets/ & ./icons/ always resolve
+    # Normalize /singularity/, /invasion/ and /play so relative ./assets/ & ./icons/ always resolve
     rewrite ^/singularity/$ /singularity permanent;
+    rewrite ^/invasion/$ /invasion permanent;
     rewrite ^/play/?$ /singularity permanent;
 
-    # SPA fallback (serves EndpointPulse landing on / and Singularity Protocol on /singularity)
+    # SPA fallback (serves EndpointPulse landing on /, Singularity Protocol on /singularity, Invasion on /invasion)
     location / {
         try_files $uri $uri/ /index.html;
     }

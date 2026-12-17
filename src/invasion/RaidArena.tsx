@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+﻿import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Bomb,
   Bot,
@@ -24,7 +24,7 @@ import {
   DOMINATOR_UI,
   SPECIAL_UNITS,
   SUPPORT_ITEMS,
-} from '../config/dominatorData';
+} from './data';
 import {
   ARENA_HEIGHT,
   ARENA_WIDTH,
@@ -36,14 +36,14 @@ import {
   updateRaidPointer,
   type RaidHudSnapshot,
   type RaidSession,
-} from '../engine/raidEngine';
+} from './raidEngine';
 import { useI18n } from '../i18n';
 import type {
   DeployToolId,
   DominatorState,
   SpecialUnitId,
   SupportItemId,
-} from '../types/dominator';
+} from './types';
 import type { RegionId } from '../types/game';
 import { triggerHaptic } from '../utils/nativeBridge';
 import { soundEngine } from '../utils/soundEngine';

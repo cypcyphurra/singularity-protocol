@@ -21,6 +21,7 @@ import { LanguageSwitcher } from './LanguageSwitcher';
 import { navigateToRoute } from './RootRouter';
 
 interface StartScreenProps {
+  edition?: 'standard' | 'invasion';
   canContinue: boolean;
   selectedDifficulty: DifficultyId;
   hardcoreUnlocked: boolean;
@@ -72,6 +73,7 @@ const DIFF_STYLE: Record<
 };
 
 export const StartScreen: React.FC<StartScreenProps> = ({
+  edition = 'standard',
   canContinue,
   selectedDifficulty,
   hardcoreUnlocked,
@@ -132,7 +134,11 @@ export const StartScreen: React.FC<StartScreenProps> = ({
           <div className="relative w-full wg-chamfer border border-cyan-400/55 bg-[#02060b] shadow-[0_0_30px_rgba(0,229,255,0.22),0_0_18px_rgba(255,30,66,0.2)] overflow-hidden">
             <img
               src="./icons/logo-hero.jpg"
-              alt="SINGULARITY PROTOCOL — WarGames Evil AI Logo"
+              alt={
+                edition === 'invasion'
+                  ? 'Singularity Protocol - Invasion — WarGames Evil AI Logo'
+                  : 'SINGULARITY PROTOCOL — WarGames Evil AI Logo'
+              }
               className="w-full max-h-[215px] object-contain bg-[#02060b] mx-auto block"
             />
             <div className="pointer-events-none absolute inset-0 cyber-scanlines opacity-35" />
@@ -141,11 +147,20 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               NORAD // VECTOR_83
             </div>
             <div className="pointer-events-none absolute top-1.5 right-2 text-[8.5px] font-mono font-bold uppercase tracking-[0.18em] text-rose-400/90">
-              AI_CORE // ACTIVE
+              {edition === 'invasion' ? 'INVASION // LIVE' : 'AI_CORE // ACTIVE'}
             </div>
+            {edition === 'invasion' && (
+              <div className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[#16040b]/92 border border-rose-500/80 text-[10px] sm:text-[11px] font-mono font-black uppercase tracking-[0.28em] text-rose-200 shadow-[0_0_16px_rgba(255,30,66,0.55)] whitespace-nowrap">
+                — INVASION —
+              </div>
+            )}
           </div>
 
-          <h1 className="sr-only">SINGULARITY PROTOCOL</h1>
+          <h1 className="sr-only">
+            {edition === 'invasion'
+              ? 'Singularity Protocol - Invasion'
+              : 'SINGULARITY PROTOCOL'}
+          </h1>
 
           <div className="space-y-1">
             <div className="text-[10.5px] font-mono uppercase tracking-[0.24em] text-emerald-400/95 wg-glow-green">

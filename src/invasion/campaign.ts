@@ -1,4 +1,4 @@
-import {
+﻿import {
   COUNTRY_STAGE_MAP,
   COUNTRY_STAGES,
   DOMINATOR_DIFFICULTY,
@@ -10,7 +10,7 @@ import {
   SPECIAL_UNIT_MAP,
   SUPPORT_ITEM_MAP,
   VIRUS_UPGRADE_MAP,
-} from '../config/dominatorData';
+} from './data';
 import { HQ_LOCATION_MAP, REGION_MAP, REGIONS } from '../config/gameData';
 import {
   buildCountryCollapsedCopy,
@@ -28,7 +28,7 @@ import type {
   SpecialUnitId,
   SupportItemId,
   VirusStatId,
-} from '../types/dominator';
+} from './types';
 import type {
   DifficultyId,
   GameSettings,

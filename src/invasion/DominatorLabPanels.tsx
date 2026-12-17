@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   BarChart3,
   Bomb,
@@ -27,8 +27,8 @@ import {
   SPECIAL_UNITS,
   SUPPORT_ITEMS,
   VIRUS_UPGRADES,
-} from '../config/dominatorData';
-import { BLACK_OPS_COST } from '../engine/dominatorCampaign';
+} from './data';
+import { BLACK_OPS_COST } from './campaign';
 import { useI18n } from '../i18n';
 import type {
   BlackOpsId,
@@ -37,7 +37,7 @@ import type {
   SpecialUnitId,
   SupportItemId,
   VirusStatId,
-} from '../types/dominator';
+} from './types';
 import type { RegionId } from '../types/game';
 import { formatDuration, formatInteger } from '../utils/storage';
 

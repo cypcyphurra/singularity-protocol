@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   Flame,
   Radiation,
@@ -8,7 +8,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import { useI18n } from '../i18n';
-import type { DominatorState } from '../types/dominator';
+import type { DominatorState } from './types';
 import { formatDuration, formatInteger } from '../utils/storage';
 
 export const DominatorPhase2Overlay: React.FC<{

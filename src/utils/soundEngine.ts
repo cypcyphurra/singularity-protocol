@@ -117,20 +117,17 @@ class ProceduralSoundEngine {
         break;
       }
       case 'virus_drop': {
-        // Infectonator-style cyber payload drop sweep + neural burst
         this.sweep(ctx, 920, 140, 0.28, 'sawtooth', 0.09, now);
         this.tone(ctx, phase === 2 ? 220 : 330, 0.22, 'triangle', 0.1, now + 0.05);
         this.tone(ctx, phase === 2 ? 440 : 660, 0.16, 'sine', 0.07, now + 0.12);
         break;
       }
       case 'hijack': {
-        // Snappy arcade neural conversion zap
         const pitch = (phase === 2 ? 460 : 580) + Math.random() * 110;
         this.sweep(ctx, pitch, pitch * 1.48, 0.09, 'triangle', 0.065, now);
         break;
       }
       case 'coin': {
-        // Crisp arcade credit pickup chime
         const f = 980 + Math.random() * 140;
         this.tone(ctx, f, 0.055, 'sine', 0.06, now);
         this.tone(ctx, f * 1.33, 0.085, 'triangle', 0.06, now + 0.045);

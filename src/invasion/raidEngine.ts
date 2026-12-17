@@ -1,9 +1,9 @@
-import {
+﻿import {
   COUNTRY_STAGE_MAP,
   DOMINATOR_DIFFICULTY,
   SPECIAL_UNIT_MAP,
   VIRUS_UPGRADE_MAP,
-} from '../config/dominatorData';
+} from './data';
 import type {
   BossArchetype,
   CityBiome,
@@ -11,7 +11,7 @@ import type {
   DominatorState,
   SpecialUnitId,
   SupportItemId,
-} from '../types/dominator';
+} from './types';
 import type { GamePhase, RegionId } from '../types/game';
 import type { SoundCue } from '../utils/soundEngine';
 

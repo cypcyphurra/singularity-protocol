@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import {
   CheckCircle2,
   Coins,
@@ -11,9 +11,9 @@ import {
   Skull,
   Trophy,
 } from 'lucide-react';
-import { DOMINATOR_UI } from '../config/dominatorData';
+import { DOMINATOR_UI } from './data';
 import { useI18n } from '../i18n';
-import type { RaidResultReport } from '../types/dominator';
+import type { RaidResultReport } from './types';
 import type { GamePhase } from '../types/game';
 
 interface RaidDebriefModalProps {
