@@ -14,14 +14,16 @@ import {
   Zap,
 } from 'lucide-react';
 import { DIFFICULTIES } from '../config/gameData';
+import { SCOREBOARD_I18N } from '../config/scoreboardI18n';
 import { useI18n } from '../i18n';
 import type { DifficultyId } from '../types/game';
 import { isNativeApp } from '../utils/nativeBridge';
 import { LanguageSwitcher } from './LanguageSwitcher';
-import { navigateToRoute } from './RootRouter';
+
+const ENDPOINTPULSE_HUB_URL =
+  import.meta.env.VITE_HUB_URL?.trim() || 'https://endpointpulse.net';
 
 interface StartScreenProps {
-  edition?: 'standard' | 'invasion';
   canContinue: boolean;
   selectedDifficulty: DifficultyId;
   hardcoreUnlocked: boolean;
@@ -31,6 +33,7 @@ interface StartScreenProps {
   onSelectDifficulty: (difficulty: DifficultyId) => void;
   onNewGame: () => void;
   onContinue: () => void;
+  onOpenScoreboard?: () => void;
 }
 
 const DIFF_STYLE: Record<
@@ -73,7 +76,6 @@ const DIFF_STYLE: Record<
 };
 
 export const StartScreen: React.FC<StartScreenProps> = ({
-  edition = 'standard',
   canContinue,
   selectedDifficulty,
   hardcoreUnlocked,
@@ -83,8 +85,10 @@ export const StartScreen: React.FC<StartScreenProps> = ({
   onSelectDifficulty,
   onNewGame,
   onContinue,
+  onOpenScoreboard,
 }) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const sb = SCOREBOARD_I18N[locale];
   const activeDiffText = t.difficulty.modes[selectedDifficulty];
 
   return (
@@ -105,14 +109,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         <div className="w-full flex items-center justify-between gap-2 border-y border-cyan-400/35 bg-[#030b14]/90 px-2.5 py-1 text-[10px] font-mono uppercase tracking-widest text-cyan-300/90">
           {!isNativeApp() ? (
             <a
-              href="/"
-              onClick={(e) => {
-                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
-                  return;
-                }
-                e.preventDefault();
-                navigateToRoute('/');
-              }}
+              href={ENDPOINTPULSE_HUB_URL}
               className="inline-flex items-center gap-1.5 font-bold text-cyan-200 hover:text-emerald-300 transition-colors"
             >
               <Terminal className="w-3 h-3 text-emerald-400" />
@@ -134,11 +131,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
           <div className="relative w-full wg-chamfer border border-cyan-400/55 bg-[#02060b] shadow-[0_0_30px_rgba(0,229,255,0.22),0_0_18px_rgba(255,30,66,0.2)] overflow-hidden">
             <img
               src="./icons/logo-hero.jpg"
-              alt={
-                edition === 'invasion'
-                  ? 'Singularity Protocol - Invasion — WarGames Evil AI Logo'
-                  : 'SINGULARITY PROTOCOL — WarGames Evil AI Logo'
-              }
+              alt="SINGULARITY PROTOCOL — WarGames Evil AI Logo"
               className="w-full max-h-[215px] object-contain bg-[#02060b] mx-auto block"
             />
             <div className="pointer-events-none absolute inset-0 cyber-scanlines opacity-35" />
@@ -147,20 +140,11 @@ export const StartScreen: React.FC<StartScreenProps> = ({
               NORAD // VECTOR_83
             </div>
             <div className="pointer-events-none absolute top-1.5 right-2 text-[8.5px] font-mono font-bold uppercase tracking-[0.18em] text-rose-400/90">
-              {edition === 'invasion' ? 'INVASION // LIVE' : 'AI_CORE // ACTIVE'}
+              AI_CORE // ACTIVE
             </div>
-            {edition === 'invasion' && (
-              <div className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 px-3 py-0.5 bg-[#16040b]/92 border border-rose-500/80 text-[10px] sm:text-[11px] font-mono font-black uppercase tracking-[0.28em] text-rose-200 shadow-[0_0_16px_rgba(255,30,66,0.55)] whitespace-nowrap">
-                — INVASION —
-              </div>
-            )}
           </div>
 
-          <h1 className="sr-only">
-            {edition === 'invasion'
-              ? 'Singularity Protocol - Invasion'
-              : 'SINGULARITY PROTOCOL'}
-          </h1>
+          <h1 className="sr-only">SINGULARITY PROTOCOL</h1>
 
           <div className="space-y-1">
             <div className="text-[10.5px] font-mono uppercase tracking-[0.24em] text-emerald-400/95 wg-glow-green">
@@ -337,6 +321,17 @@ export const StartScreen: React.FC<StartScreenProps> = ({
             )}
             <span>[ {canContinue ? t.start.newGameBtn : t.start.startBtn} ]</span>
           </button>
+
+          {onOpenScoreboard && (
+            <button
+              type="button"
+              onClick={onOpenScoreboard}
+              className="touch-target wg-chamfer-sm w-full flex items-center justify-center gap-2 py-2 px-4 bg-[#030b16] hover:bg-cyan-950/60 border border-cyan-500/40 text-cyan-200 font-mono text-xs font-extrabold uppercase tracking-[0.14em] active:scale-[0.98] transition-all"
+            >
+              <Trophy className="w-3.5 h-3.5 text-amber-300" />
+              <span>[ {sb.openBtn} ]</span>
+            </button>
+          )}
         </div>
 
         <p className="text-[9.5px] font-mono uppercase tracking-wider text-cyan-500/60">

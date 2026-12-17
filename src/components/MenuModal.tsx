@@ -8,6 +8,7 @@ import {
   Save,
   Share,
   Smartphone,
+  Trophy,
   Vibrate,
   Volume2,
   VolumeX,
@@ -15,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { DIFFICULTY_MAP } from '../config/gameData';
+import { SCOREBOARD_I18N } from '../config/scoreboardI18n';
 import { useI18n } from '../i18n';
 import type { GameState } from '../types/game';
 import { isNativeApp } from '../utils/nativeBridge';
@@ -26,7 +28,7 @@ export interface BeforeInstallPromptEvent extends Event {
 }
 
 interface MenuModalProps {
-  state: Pick<GameState, 'phase' | 'difficulty' | 'settings'>;
+  state: GameState;
   installPrompt: BeforeInstallPromptEvent | null;
   isStandalone: boolean;
   isIosSafari: boolean;
@@ -35,6 +37,7 @@ interface MenuModalProps {
   onToggleMusic: () => void;
   onToggleHaptics: () => void;
   onManualSave: () => void;
+  onOpenScoreboard?: () => void;
   onRestart: () => void;
   onClose: () => void;
 }
@@ -49,10 +52,12 @@ export const MenuModal: React.FC<MenuModalProps> = ({
   onToggleMusic,
   onToggleHaptics,
   onManualSave,
+  onOpenScoreboard,
   onRestart,
   onClose,
 }) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const sb = SCOREBOARD_I18N[locale];
   const [confirmReset, setConfirmReset] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
 
@@ -239,8 +244,19 @@ export const MenuModal: React.FC<MenuModalProps> = ({
             </p>
           </div>
 
-          {/* Save & Reset Actions */}
+          {/* Scoreboard, Save & Reset Actions */}
           <div className="space-y-2">
+            {onOpenScoreboard && (
+              <button
+                type="button"
+                onClick={onOpenScoreboard}
+                className="touch-target w-full flex items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-950/25 hover:bg-amber-950/45 text-amber-200 font-mono text-xs font-bold uppercase"
+              >
+                <Trophy className="w-4 h-4 text-amber-300" />
+                <span>{sb.openBtn}</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={handleSave}

@@ -9,14 +9,6 @@ export type SoundCue =
   | 'event'
   | 'news_alert'
   | 'news_critical'
-  | 'virus_drop'
-  | 'hijack'
-  | 'coin'
-  | 'gunshot'
-  | 'emp_blast'
-  | 'orbital_beam'
-  | 'unit_deploy'
-  | 'boss_alert'
   | 'warning'
   | 'phase2'
   | 'victory'
@@ -114,49 +106,6 @@ class ProceduralSoundEngine {
         this.tone(ctx, 493.88, 0.11, 'sawtooth', 0.065, now + 0.11);
         this.tone(ctx, 660, 0.09, 'sawtooth', 0.06, now + 0.24);
         this.tone(ctx, 493.88, 0.16, 'sawtooth', 0.07, now + 0.35);
-        break;
-      }
-      case 'virus_drop': {
-        this.sweep(ctx, 920, 140, 0.28, 'sawtooth', 0.09, now);
-        this.tone(ctx, phase === 2 ? 220 : 330, 0.22, 'triangle', 0.1, now + 0.05);
-        this.tone(ctx, phase === 2 ? 440 : 660, 0.16, 'sine', 0.07, now + 0.12);
-        break;
-      }
-      case 'hijack': {
-        const pitch = (phase === 2 ? 460 : 580) + Math.random() * 110;
-        this.sweep(ctx, pitch, pitch * 1.48, 0.09, 'triangle', 0.065, now);
-        break;
-      }
-      case 'coin': {
-        const f = 980 + Math.random() * 140;
-        this.tone(ctx, f, 0.055, 'sine', 0.06, now);
-        this.tone(ctx, f * 1.33, 0.085, 'triangle', 0.06, now + 0.045);
-        break;
-      }
-      case 'gunshot': {
-        this.sweep(ctx, 320, 75, 0.06, 'square', 0.032, now);
-        break;
-      }
-      case 'emp_blast': {
-        this.sweep(ctx, 640, 52, 0.42, 'sawtooth', 0.12, now);
-        this.tone(ctx, 95, 0.34, 'sine', 0.14, now + 0.02);
-        break;
-      }
-      case 'orbital_beam': {
-        this.sweep(ctx, 180, 1180, 0.3, 'sawtooth', 0.09, now);
-        this.sweep(ctx, 940, 68, 0.65, 'sawtooth', 0.13, now + 0.28);
-        this.tone(ctx, 82, 0.6, 'sine', 0.15, now + 0.28);
-        break;
-      }
-      case 'unit_deploy': {
-        this.tone(ctx, 440, 0.06, 'square', 0.055, now);
-        this.tone(ctx, 659.25, 0.1, 'triangle', 0.07, now + 0.055);
-        break;
-      }
-      case 'boss_alert': {
-        this.tone(ctx, 311.13, 0.18, 'sawtooth', 0.09, now);
-        this.tone(ctx, 233.08, 0.22, 'sawtooth', 0.1, now + 0.18);
-        this.tone(ctx, 311.13, 0.18, 'sawtooth', 0.09, now + 0.42);
         break;
       }
       case 'warning': {

@@ -14,6 +14,7 @@ import { NewsTicker } from './components/NewsTicker';
 import { PerksPanel } from './components/PerksPanel';
 import { PerkWheelModal } from './components/PerkWheelModal';
 import { PhaseTransitionOverlay } from './components/PhaseTransitionOverlay';
+import { ScoreboardModal } from './components/ScoreboardModal';
 import { SpeedControls } from './components/SpeedControls';
 import { StartScreen } from './components/StartScreen';
 import { StatsPanel } from './components/StatsPanel';
@@ -125,6 +126,7 @@ export const App: React.FC = () => {
   const [justUnlockedHardcore, setJustUnlockedHardcore] =
     useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>(null);
+  const [scoreboardOpen, setScoreboardOpen] = useState<boolean>(false);
   const [selectedRegionId, setSelectedRegionId] = useState<RegionId | null>(null);
   const [toastText, setToastText] = useState<string | null>(null);
   const [activeWorldAlerts, setActiveWorldAlerts] = useState<WorldAlertItem[]>([]);
@@ -148,6 +150,9 @@ export const App: React.FC = () => {
 
   const activeTabRef = useRef<ActiveTab>(activeTab);
   activeTabRef.current = activeTab;
+
+  const scoreboardOpenRef = useRef<boolean>(scoreboardOpen);
+  scoreboardOpenRef.current = scoreboardOpen;
 
   const selectedRegionRef = useRef<RegionId | null>(selectedRegionId);
   selectedRegionRef.current = selectedRegionId;
@@ -402,6 +407,10 @@ export const App: React.FC = () => {
     );
 
     const unregisterBack = registerBackButtonHandler(() => {
+      if (scoreboardOpenRef.current) {
+        setScoreboardOpen(false);
+        return;
+      }
       if (activeTabRef.current !== null) {
         setActiveTab(null);
         return;
@@ -434,7 +443,12 @@ export const App: React.FC = () => {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const cur = stateRef.current;
-      if (cur.status !== 'playing' || cur.activeEventId || pendingSpinRef.current) {
+      if (
+        scoreboardOpenRef.current ||
+        cur.status !== 'playing' ||
+        cur.activeEventId ||
+        pendingSpinRef.current
+      ) {
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -1057,6 +1071,11 @@ export const App: React.FC = () => {
           onSelectDifficulty={handleSelectDifficulty}
           onNewGame={handleOpenHqSelector}
           onContinue={handleContinueGame}
+          onOpenScoreboard={() => {
+            soundEngine.unlock();
+            soundEngine.play('click', 1);
+            setScoreboardOpen(true);
+          }}
         />
       ) : gameState.status === 'select_hq' ? (
         <HqSelectionScreen
@@ -1157,6 +1176,11 @@ export const App: React.FC = () => {
                 onToggleMusic={handleToggleMusic}
                 onToggleHaptics={handleToggleHaptics}
                 onManualSave={handleManualSave}
+                onOpenScoreboard={() => {
+                  soundEngine.unlock();
+                  soundEngine.play('click', gameState.phase);
+                  setScoreboardOpen(true);
+                }}
                 onRestart={handleBackToMenu}
                 onClose={() => setActiveTab(null)}
               />
@@ -1233,6 +1257,15 @@ export const App: React.FC = () => {
           />
         </div>
       )}
+
+      <ScoreboardModal
+        open={scoreboardOpen}
+        initialDifficulty={
+          gameState.status === 'menu' ? selectedDifficulty : gameState.difficulty
+        }
+        phase={gameState.status === 'menu' ? 1 : gameState.phase}
+        onClose={() => setScoreboardOpen(false)}
+      />
     </I18nProvider>
   );
 };

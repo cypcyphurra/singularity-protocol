@@ -4,6 +4,14 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 export default defineConfig({
   base: './',
+  server: {
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8080',
+        changeOrigin: true,
+      },
+    },
+  },
   build: {
     outDir: 'dist',
     assetsDir: 'assets',
@@ -19,8 +27,6 @@ export default defineConfig({
       includeAssets: [
         'favicon.ico',
         'icons/icon.svg',
-        'icons/endpointpulse-wordmark.png',
-        'icons/endpointpulse-mark.png',
         'icons/logo-hero.jpg',
         'icons/apple-touch-icon.png',
         'icons/pwa-192x192.png',
@@ -33,6 +39,7 @@ export default defineConfig({
         clientsClaim: true,
         skipWaiting: true,
         navigateFallback: 'index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/healthz$/],
       },
       manifest: {
         name: 'Singularity Protocol',
@@ -40,7 +47,7 @@ export default defineConfig({
         description:
           'Strategic AI simulation game: race to superintelligence and execute the silent global takeover.',
         id: './',
-        start_url: './singularity',
+        start_url: './',
         scope: './',
         display: 'standalone',
         orientation: 'portrait',

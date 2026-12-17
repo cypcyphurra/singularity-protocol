@@ -5,6 +5,9 @@ node_modules/
 dist/
 dev-dist/
 
+# Runtime scoreboard & IP geo logs
+data/
+
 # Capacitor generated native projects (optional: remove if you commit native folders)
 # ios/
 # android/

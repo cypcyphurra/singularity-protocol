@@ -24,7 +24,7 @@ import type {
 import { formatDuration } from '../utils/storage';
 
 interface WorldWirePanelProps {
-  state: Pick<GameState, 'phase' | 'newsFeed'>;
+  state: GameState;
   alertHistory: WorldAlertItem[];
   activeAlertCount: number;
   onClearActiveAlerts: () => void;

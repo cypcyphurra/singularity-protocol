@@ -5,19 +5,24 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
+ARG VITE_HUB_URL=https://endpointpulse.net
+ENV VITE_HUB_URL=$VITE_HUB_URL
+
 COPY . .
 RUN npm run build
 
-# Stage 2: Lightweight Nginx static server for Railway
-FROM nginx:1.27-alpine AS runner
+# Stage 2: Lightweight zero-dependency Node 20 PWA + Scoreboard API server for Railway
+FROM node:20-alpine AS runner
+WORKDIR /app
 
-# Default port for local Docker tests; Railway injects $PORT dynamically
+ENV NODE_ENV=production
 ENV PORT=8080
-ENV NGINX_ENVSUBST_FILTER="^PORT$"
+ENV DATA_DIR=/app/data
 
-COPY nginx.conf.template /etc/nginx/templates/default.conf.template
-COPY --from=builder /app/dist /usr/share/nginx/html
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/server ./server
+RUN mkdir -p /app/data
 
 EXPOSE 8080
 
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["node", "server/index.mjs"]
