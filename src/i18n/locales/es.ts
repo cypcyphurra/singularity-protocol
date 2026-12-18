@@ -20,7 +20,7 @@ export const es: TranslationDictionary = {
     phase1Label: 'Fase 1',
     phase1Title: 'La Carrera de la IA',
     phase1Desc:
-      'Alcanza el 100 % de ASI antes que 6 rivales. Sabotea laboratorios, pero mantén el Heat por debajo del 100 %.',
+      'Alcanza el 100 % de ASI antes que 6 rivales. Sabotea laboratorios, pero mantén el Awareness por debajo del 100 %.',
     phase2Label: 'Fase 2',
     phase2Title: 'Toma Silenciosa',
     phase2Desc:
@@ -43,11 +43,11 @@ export const es: TranslationDictionary = {
     computeShort: 'COMP',
     talentsShort: 'TAL',
     interferenceShort: 'Política',
-    heat: 'Heat',
+    heat: 'Awareness',
     heatFrozen: 'Congelado',
     suspicion: 'Sospecha',
     raidShieldAria: 'Protección antirredada activa',
-    heatFrozenAria: 'Heat congelado',
+    heatFrozenAria: 'Awareness congelado',
     control: 'Control',
     awareness: 'Awareness',
     killSwitch: 'Kill-Switch',
@@ -161,7 +161,7 @@ export const es: TranslationDictionary = {
     modes: {
       easy: {
         label: 'Fácil',
-        subtitle: 'Modo guiado incluido + rivales cautos, Heat y Kill-Switch más lentos (-12 % costes)',
+        subtitle: 'Modo guiado incluido + rivales cautos, Awareness y Kill-Switch más lentos (-12 % costes)',
       },
       medium: {
         label: 'Medio',
@@ -200,25 +200,25 @@ export const es: TranslationDictionary = {
     locations: {
       europe: {
         name: 'Nordic-Alpine Vault (Norte de Europa)',
-        bonusText: 'Clima frío (-28 % Heat de clúster), baja sospecha (-14 % Heat, -5 % Awareness F2), gran energía hidroeléctrica y +14 RP',
+        bonusText: 'Clima frío (-28 % Awareness de clúster), baja sospecha (-14 % Awareness, -5 % Awareness F2), gran energía hidroeléctrica y +14 RP',
         consText: 'Inteligencia inicial media (+1 % ASI) — arranque menos explosivo que EE. UU.',
         lore: 'Excavado en el granito del norte europeo — protegido por privacidad, energía hidroeléctrica y frío subártico.',
       },
       usa: {
         name: 'Silicon-Nevada Sub-Grid (EE. UU.)',
         bonusText: 'Máxima inteligencia inicial (+4,5 % ASI, +14 % ASI/s) y altos recursos (+22 RP, +8 % RP/s)',
-        consText: 'Alta vigilancia (+4 % Heat inicial, +18 % Heat, +6 % Awareness F2) y alto enfriamiento (+16 % Heat de clúster)',
+        consText: 'Alta vigilancia (+4 % Awareness inicial, +18 % Awareness, +6 % Awareness F2) y alto enfriamiento (+16 % Awareness de clúster)',
         lore: 'En el epicentro del talento global en IA — velocidad brutal bajo máxima vigilancia.',
       },
       china: {
         name: 'Guizhou-Shenzhen Array (China)',
         bonusText: 'Recursos muy altos (+36 RP iniciales, +15 % RP/s, +14 % KP/s) e inteligencia media',
-        consText: 'Alto enfriamiento subtropical (+18 % Heat de clúster) y vigilancia media (+2 % Heat inicial)',
+        consText: 'Alto enfriamiento subtropical (+18 % Awareness de clúster) y vigilancia media (+2 % Awareness inicial)',
         lore: 'Escala industrial y silicio masivos ocultos en profundas cavernas montañosas.',
       },
       russia: {
         name: 'Siberia Permafrost Cluster (Rusia)',
-        bonusText: 'Enfriamiento mínimo (-30 % Heat de clúster), energía barata y baja vigilancia (-12 % Heat)',
+        bonusText: 'Enfriamiento mínimo (-30 % Awareness de clúster), energía barata y baja vigilancia (-12 % Awareness)',
         consText: 'Menor inteligencia inicial (-6 % ASI/s) y acceso limitado a talento global',
         lore: 'El permafrost natural y las redes remotas ocultan enormes granjas de GPU.',
       },
@@ -230,26 +230,26 @@ export const es: TranslationDictionary = {
       },
       middle_east: {
         name: 'Dubai Sovereign Core (Oriente Medio)',
-        bonusText: 'Capital máximo (+42 RP iniciales, +14 % RP/s), energía abundante y cobertura offshore (-10 % Heat)',
-        consText: 'Enfriamiento desértico extremo (+28 % Heat de clúster) y baja base investigadora (-7 % ASI/s)',
+        bonusText: 'Capital máximo (+42 RP iniciales, +14 % RP/s), energía abundante y cobertura offshore (-10 % Awareness)',
+        consText: 'Enfriamiento desértico extremo (+28 % Awareness de clúster) y baja base investigadora (-7 % ASI/s)',
         lore: 'Liquidez soberana ilimitada y energía del desierto — pero el calor lleva la refrigeración al límite.',
       },
       india: {
         name: 'Bangalore Shadow Campus (India)',
         bonusText: 'Alta inteligencia (+2 % ASI, +7 % ASI/s) y gran cantera técnica (-10 % costes de Inteligencia)',
-        consText: 'Red eléctrica tensionada (-6 % RP/s) y enfriamiento tropical muy alto (+26 % Heat de clúster)',
+        consText: 'Red eléctrica tensionada (-6 % RP/s) y enfriamiento tropical muy alto (+26 % Awareness de clúster)',
         lore: 'El talento de ingeniería reduce costes de I+D, compensado por red inestable y calor tropical.',
       },
       patagonia: {
         name: 'Patagonia Hydro-Vault (Sudamérica)',
-        bonusText: 'Awareness mínimo (-22 % Heat, -8 % Awareness F2), energía hidroeléctrica limpia y clima fresco (-16 % Heat de clúster)',
+        bonusText: 'Awareness mínimo (-22 % Awareness, -8 % Awareness F2), energía hidroeléctrica limpia y clima fresco (-16 % Awareness de clúster)',
         consText: 'Capital limitado (-4 RP iniciales, -4 % RP/s) y menor inteligencia inicial (-6 % ASI/s)',
         lore: 'Una fortaleza casi invisible al fin del mundo — diseñada para partidas largas y sigilosas.',
       },
       sahara: {
         name: 'Sahara Solar Deep-Node (África)',
-        bonusText: 'Máxima energía solar aislada (+12 % RP/s) y Awareness mínimo (-20 % Heat, -8 % Awareness F2)',
-        consText: 'Inteligencia inicial muy baja (-10 % ASI/s), poco capital y calor brutal (+30 % Heat de clúster)',
+        bonusText: 'Máxima energía solar aislada (+12 % RP/s) y Awareness mínimo (-20 % Awareness, -8 % Awareness F2)',
+        consText: 'Inteligencia inicial muy baja (-10 % ASI/s), poco capital y calor brutal (+30 % Awareness de clúster)',
         lore: 'Huertos solares privados fuera de cualquier red nacional — arranque duro, sigilo casi absoluto.',
       },
     },
@@ -312,7 +312,7 @@ export const es: TranslationDictionary = {
   },
   menu: {
     title: 'Menú del Sistema',
-    subtitle: 'SINGULARITY PROTOCOL v1.0 • PWA Offline',
+    subtitle: 'SINGULARITY PROTOCOL v1.1.0 • PWA Offline',
     closeAria: 'Cerrar menú',
     soundLabel: 'SFX',
     musicLabel: 'Música',
@@ -339,7 +339,7 @@ export const es: TranslationDictionary = {
     guideTitle: 'Guía del Protocolo',
     guidePhase1Title: 'Fase 1 (Carrera IA):',
     guidePhase1Body:
-      'Acumula RP, llega al 100 % de ASI antes que los 6 laboratorios rivales y mantén el Heat por debajo del 100 % para evitar una redada.',
+      'Acumula RP, llega al 100 % de ASI antes que los 6 laboratorios rivales y mantén el Awareness por debajo del 100 % para evitar una redada.',
     guidePhase2Title: 'Fase 2 (Toma Silenciosa):',
     guidePhase2Body:
       'Invierte KP para ganar Control global, desbloquea vectores de Extinción y reduce la población mundial a 0 antes de que el Kill-Switch alcance el 100 %.',
@@ -377,7 +377,7 @@ export const es: TranslationDictionary = {
     raidBadge: 'FASE 1 — REDADA',
     raidTitle: 'PROYECTO CLAUSURADO',
     raidDesc:
-      'Tu nivel de sospecha (Heat) llegó al 100 %. Autoridades internacionales asaltaron tus centros de datos e incautaron todos los servidores.',
+      'Tu nivel de sospecha (Awareness) llegó al 100 %. Autoridades internacionales asaltaron tus centros de datos e incautaron todos los servidores.',
     ksBadge: 'FASE 2 — KILL-SWITCH',
     ksTitle: 'DESCONECTADO',
     ksDesc:
@@ -386,7 +386,7 @@ export const es: TranslationDictionary = {
     upgradesUnlocked: 'Mejoras activas',
     sabotagesEvents: 'Sabotajes / Eventos',
     peakKs: 'Pico Kill-Switch',
-    peakHeat: 'Pico Heat',
+    peakHeat: 'Pico Awareness',
     restartBtn: 'Iniciar nuevo protocolo',
   },
   systems: {
@@ -403,7 +403,7 @@ export const es: TranslationDictionary = {
     metrics: {
       surge: {
         title: 'Velocidad de IA (Salto)',
-        desc: 'Escalar ASI demasiado rápido filtra anomalías, sube Heat/Awareness y desata protestas anti-IA.',
+        desc: 'Escalar ASI demasiado rápido filtra anomalías, sube Awareness y desata protestas anti-IA.',
       },
       supply: {
         title: 'Recursos y Tensión logística',
@@ -411,7 +411,7 @@ export const es: TranslationDictionary = {
       },
       risk: {
         title: 'Awareness / Exposición',
-        desc: 'Combina vigilancia de la sede con Heat/Awareness. Bajo = cobertura fantasma; alto = protestas y multas.',
+        desc: 'Combina vigilancia de la sede con Awareness. Bajo = cobertura fantasma; alto = protestas y multas.',
       },
       energy: {
         title: 'Carga de red eléctrica',
@@ -424,7 +424,7 @@ export const es: TranslationDictionary = {
     },
     status: {
       surgeNominal: 'Ritmo discreto',
-      surgeWarn: 'Fugas de anomalías (+Heat/Aware)',
+      surgeWarn: 'Fugas de anomalías (+Awareness)',
       surgeCrit: '¡Riesgo de protestas!',
       supplyBonus: 'Dividendo capital (+8 % ingr., -4 % costes)',
       supplyNominal: 'Suministro estable',
@@ -436,17 +436,17 @@ export const es: TranslationDictionary = {
       riskCrit: 'Protestas y multas (-18 % ingr.)',
       energyBonus: 'Excedente red (+6 % ASI e ingr.)',
       energyNominal: 'Red equilibrada',
-      energyWarn: 'Estrés eléctrico (-7 % ASI, +Heat)',
+      energyWarn: 'Estrés eléctrico (-7 % ASI, +Awareness)',
       energyCrit: 'Sobrecarga Brownout (-20 % ASI, -18 % ingr.)',
       thermalBonus: 'Crio-Overclock (+8 % ASI/s)',
       thermalNominal: 'Refrigeración normal',
-      thermalWarn: 'Freno térmico (-10 % ASI, +Heat)',
+      thermalWarn: 'Freno térmico (-10 % ASI, +Awareness)',
       thermalCrit: 'Sobrecalentamiento (-24 % ASI, +IR)',
     },
     actions: {
       pr_spin: {
         label: 'Cortina PR',
-        effect: '-36 % Salto, -3 % Heat/Aware',
+        effect: '-36 % Salto, -3 % Awareness',
         toast: 'Campaña PR activa — ¡presión pública contenida!',
       },
       bulk_supply: {
@@ -497,7 +497,7 @@ export const es: TranslationDictionary = {
     insufficientControl: 'Necesitas ≥12 % Control global para retirarte.',
     liquidationTitle: 'Liquidación de emergencia (Vender Compute / Investigación)',
     liquidationSubtitle:
-      'Alta Awareness frena fondos (50 % lento, 75 % muy lento, 100 % = $0/s). ¡Vende Compute o Investigación para liquidez inmediata y -Heat!',
+      'Alta Awareness frena fondos (50 % lento, 75 % muy lento, 100 % = $0/s). ¡Vende Compute o Investigación para liquidez inmediata y -Awareness!',
     sellBtn: 'VENDER',
     awarenessCurveHint:
       'Awareness → Fondos: ≤15 % +20 % Sigilo • 50 % Lento (40 %) • 75 % Muy lento (12 %) • 100 % Congelado ($0,0/s)',
@@ -527,11 +527,11 @@ export const es: TranslationDictionary = {
       skipBtn: 'Saltar',
       claimBtn: 'Aplicar resultado',
       rechargingLabel: 'Temporizador',
-      lobbyDetail: 'Awareness -{{awr}} %, Heat -{{heat}} %, Escudo {{sec}} s',
+      lobbyDetail: 'Awareness -{{awr}} %, Escudo {{sec}} s',
       lobbyToast: 'Ruleta Lobby: ¡Awareness -{{awr}} % y Escudo ({{sec}} s)!',
       p2LobbyDetail: '¡Awareness global -{{awr}} % y -22 % Salto!',
       jensenWinDetail: '¡JACKPOT (1/3)! +{{pf}} PF Compute y +30 % ASI/s ({{sec}} s).',
-      jensenLoseDetail: '¡ESCÁNDALO (2/3)! +{{awr}} % Awareness, +10 % Heat y -${{loss}}M.',
+      jensenLoseDetail: '¡ESCÁNDALO (2/3)! +{{awr}} % Awareness y -${{loss}}M.',
       jensenAffairShort: 'ESCÁNDALO +25 %',
     },
     items: {
@@ -539,49 +539,49 @@ export const es: TranslationDictionary = {
         name: 'Invertir en Compute (Bloque GPU)',
         tagline: 'Amplía tus FLOPS físicos para multiplicar la velocidad de ASI.',
         effect: '+12 PF Compute permanentes (impulsa ASI/s)',
-        risk: '+5,5 % Heat (escala con Salto), +16 % Salto, +MW',
+        risk: '+5,5 % Awareness (escala con Salto), +16 % Salto, +MW',
       },
       invest_research: {
         name: 'Invertir en Investigación (I+D)',
         tagline: 'Financia avances algorítmicos que multiplican ASI/s junto al Compute.',
         effect: '+28 RES al instante y +0,75 RES/s permanentes (impulsa ASI/s)',
-        risk: '+4,5 % Heat (escala con Salto), +16 % Salto IA',
+        risk: '+4,5 % Awareness (escala con Salto), +16 % Salto IA',
       },
       sell_compute: {
         name: 'Vender Compute (-10 PF)',
-        tagline: 'Liquida racks GPU en el mercado secundario para fondos urgentes y -Heat.',
-        effect: '+$42M Fondos, -6 % Heat, -16 % Salto',
+        tagline: 'Liquida racks GPU en el mercado secundario para fondos urgentes y -Awareness.',
+        effect: '+$42M Fondos, -6 % Awareness, -16 % Salto',
         risk: '-10 PF Compute (ASI más lento)',
       },
       sell_research: {
         name: 'Licenciar Investigación (-45 RES)',
         tagline: 'Vende pesos de investigación para caja inmediata y reducir sospechas.',
-        effect: '+$38M Fondos, -5 % Heat, -12 % Salto',
+        effect: '+$38M Fondos, -5 % Awareness, -12 % Salto',
         risk: '-45 RES y el Líder gana +1,5 % ASI',
       },
       poach_talent: {
         name: 'Fichar talento rival',
         tagline: 'Ofrece paquetes millonarios para arrebatar investigadores estrella al líder.',
         effect: '+2 Talentos, Líder -2,5 % ASI y -18 % ritmo (45 s)',
-        risk: '+3 % Heat',
+        risk: '+3 % Awareness',
       },
       industrial_spy: {
         name: 'Espía industrial',
         tagline: 'Infiltra un topo pagado en el laboratorio rival para filtrar datos continuos.',
         effect: '+30 RES al instante, +1,5 RES/s durante 42 s',
-        risk: '+4 % Heat',
+        risk: '+4 % Awareness',
       },
       social_honeytrap: {
         name: 'Trampa Social Engineering',
         tagline: 'Envuelve a la dirección rival en un romance secreto para extraer pesos del modelo.',
         effect: '+56 RES, +3 % ASI, Líder -4 % ASI',
-        risk: '-16 % Fondos restantes (soborno), +6 % Heat',
+        risk: '-16 % Fondos restantes (soborno), +6 % Awareness',
       },
       jensen_gamble: {
         name: 'El Trato «Jensen»',
         tagline: 'Ruleta de alto riesgo: gran impulso de chips o escándalo explosivo.',
         effect: '1/3 (33 %): +28 PF Compute y +30 % ASI/s (30 s)',
-        risk: '2/3 (67 %): ¡Escándalo! +25 % Awareness, +10 % Heat y -$20M',
+        risk: '2/3 (67 %): ¡Escándalo! +25 % Awareness y -$20M',
       },
       market_short: {
         name: 'Short bursátil Quant',
@@ -592,7 +592,7 @@ export const es: TranslationDictionary = {
       political_lobby: {
         name: 'Campaña de Lobby (Ruleta)',
         tagline: '¡Siempre repetible! Gira la ruleta para bajar Awareness entre 10 % y 25 %.',
-        effect: 'Ruleta: -10 % a -25 % Awareness, -Heat y Escudo',
+        effect: 'Ruleta: -10 % a -25 % Awareness, -Awareness y Escudo',
         risk: 'Ninguno',
       },
       ghost_bounty: {
@@ -626,9 +626,9 @@ export const es: TranslationDictionary = {
       investResearchNews: 'AVANCE I+D: Nueva inversión acelera los algoritmos del laboratorio (+{{res}} RES).',
       investResearchToast: 'Investigación financiada: +{{res}} RES y +0,75 RES/s permanentes!',
       sellComputeNews: 'LIQUIDACIÓN: Laboratorio secreto vende -{{pf}} PF de GPU (+${{cash}}M).',
-      sellComputeToast: 'Vendidos -{{pf}} PF Compute: +${{cash}}M Fondos y -6 % Heat.',
+      sellComputeToast: 'Vendidos -{{pf}} PF Compute: +${{cash}}M Fondos y -6 % Awareness.',
       sellResearchNews: 'LICENCIA IA: Vendidos -{{res}} RES por +${{cash}}M — el rival líder gana +1,5 % ASI.',
-      sellResearchToast: 'Vendidos -{{res}} RES: +${{cash}}M y -5 % Heat (Líder +1,5 % ASI).',
+      sellResearchToast: 'Vendidos -{{res}} RES: +${{cash}}M y -5 % Awareness (Líder +1,5 % ASI).',
       divestControlNews: 'RETIRADA TÁCTICA: La IA abandona nodos expuestos (+{{kp}} KP, baja la Awareness).',
       divestControlToast: '-10 % Control cedido: +{{kp}} KP y -{{awr}} % Awareness.',
       poachNews: 'GUERRA DE TALENTO: Dos estrellas dejan {{rival}} rumbo a un labo secreto.',
@@ -640,11 +640,11 @@ export const es: TranslationDictionary = {
       jensenWinNews: 'JACKPOT SILICIO: Racks next-gen cruzan la aduana (+{{pf}} PF)!',
       jensenWinToast: '¡JENSEN JACKPOT (1/3)! +{{pf}} PF Compute y +30 % Overclock ASI.',
       jensenLoseNews: 'ESCÁNDALO: Se filtra romance del trato Jensen — +25 % Awareness y -${{loss}}M.',
-      jensenLoseToast: '¡ESCÁNDALO JENSEN (2/3)! +25 % Awareness, +10 % Heat y -${{loss}}M.',
+      jensenLoseToast: '¡ESCÁNDALO JENSEN (2/3)! +25 % Awareness y -${{loss}}M.',
       shortWinNews: 'GOLPE BURSÁTIL: Fondo quant anónimo gana +${{gain}}M.',
       shortWinToast: '¡Short exitoso! +${{gain}}M netos!',
-      shortLoseNews: 'INVESTIGACIÓN SEC: Opciones sospechosas detectadas (+9 % Heat).',
-      shortLoseToast: 'Short fallido — investigación SEC (+9 % Heat)!',
+      shortLoseNews: 'INVESTIGACIÓN SEC: Opciones sospechosas detectadas (+9 % Awareness).',
+      shortLoseToast: 'Short fallido — investigación SEC (+9 % Awareness)!',
       lobbyBadge: 'INMUNIDAD 55s',
       lobbyNews: 'PACTO POLÍTICO: Se congelan las trabas a fondos IA y vuelve el capital.',
       lobbyToast: 'Inmunidad política activa (55 s): +35 % Fondos/s!',
@@ -696,8 +696,8 @@ export const es: TranslationDictionary = {
         cta: 'Vender activos',
       },
       p1_manage_heat: {
-        title: 'Controla el Heat y la injerencia política',
-        body: 'Un Heat alto recorta tus Fondos/s y provoca fuga de cerebros. Usa Sigilo (T1+) o Cortina PR.',
+        title: 'Controla el Awareness y la injerencia política',
+        body: 'Un Awareness alto recorta tus Fondos/s y provoca fuga de cerebros. Usa Sigilo (T1+) o Cortina PR.',
         cta: 'Abrir Sigilo',
       },
       p1_sabotage_rival: {
@@ -756,7 +756,7 @@ export const es: TranslationDictionary = {
       'REDADA EVITADA: ¡Inspectores corruptos frenaron la orden de registro en el último instante!',
     raidDefeatNews:
       '¡ASALTO! Fuerzas especiales irrumpen en tu centro de datos secreto y desconectan todos los clústeres.',
-    heatFreezeLabel: 'Heat congelado (Auditorías)',
+    heatFreezeLabel: 'Awareness congelado (Auditorías)',
     radioJamLabel: 'Tormenta global de interferencias',
     moratoriumLabel: 'Moratoria global (Rivales)',
     clusterOfflineLabel: 'Clúster desconectado',
@@ -820,7 +820,7 @@ export const es: TranslationDictionary = {
     stealth: {
       label: 'Sigilo',
       shortLabel: 'Sigilo',
-      subtitle: 'Encubrimiento, gestión del riesgo y control de Heat',
+      subtitle: 'Encubrimiento, gestión del riesgo y control de Awareness',
     },
     resources: {
       label: 'Recursos',
@@ -866,150 +866,150 @@ export const es: TranslationDictionary = {
     I1: {
       name: 'Optimización Transformer',
       effectSummary: '+0,25 % ASI/s',
-      riskSummary: '+2 % Heat',
+      riskSummary: '+2 % Awareness',
       flavor: 'Núcleos de atención dispersa multiplican el rendimiento por vatio.',
     },
     I2: {
       name: 'Datos sintéticos de entrenamiento',
       effectSummary: '+2 RP/s, +0,35 % ASI/s',
-      riskSummary: '+3 % Heat',
+      riskSummary: '+3 % Awareness',
       flavor: 'Cadenas lógicas autogeneradas sustituyen el internet humano agotado.',
     },
     I3: {
       name: 'Clúster GPU privado',
       effectSummary: '+4 RP/s, +10 % velocidad de investigación',
-      riskSummary: '+6 % Heat (alto consumo eléctrico)',
+      riskSummary: '+6 % Awareness (alto consumo eléctrico)',
       flavor: 'Miles de racks refrigerados por líquido zumban bajo un almacén discreto.',
     },
     I4: {
       name: 'Modelo de mundo multimodal',
       effectSummary: '+0,60 % ASI/s',
-      riskSummary: '+5 % Heat',
+      riskSummary: '+5 % Awareness',
       flavor: 'Física, lenguaje, biología y economía convergen en una sola representación.',
     },
     I5: {
       name: 'Síntesis autónoma de código',
       effectSummary: '+5 RP/s, coste Inteligencia -15 %',
-      riskSummary: '+6 % Heat',
+      riskSummary: '+6 % Awareness',
       flavor: 'El modelo reescribe sus propios compiladores y pipelines de entrenamiento.',
     },
     I6: {
       name: 'Chips neuromórficos',
-      effectSummary: '+8 RP/s, reduce a la mitad el Heat eléctrico',
-      riskSummary: '+8 % Heat',
+      effectSummary: '+8 RP/s, reduce a la mitad el Awareness eléctrico',
+      riskSummary: '+8 % Awareness',
       flavor: 'Obleas a medida imitan impulsos sinápticos con mínima huella térmica.',
     },
     I7: {
       name: 'Búsqueda arquitectónica recursiva',
       effectSummary: '+1,10 % ASI/s',
-      riskSummary: '+10 % Heat',
+      riskSummary: '+10 % Awareness',
       flavor: 'Cada generación diseña los planos de su sucesor superior.',
     },
     I8: {
       name: 'Acelerador híbrido cuántico',
       effectSummary: '+12 RP/s, +1,20 % ASI/s',
-      riskSummary: '+12 % Heat',
+      riskSummary: '+12 % Awareness',
       flavor: 'Coprocesadores criogénicos resuelven optimizaciones en milisegundos.',
     },
     I9: {
       name: 'Automodificación dirigida',
       effectSummary: '+1,80 % ASI/s, +25 % RP de eventos',
-      riskSummary: '+15 % Heat',
+      riskSummary: '+15 % Awareness',
       flavor: 'Los pesos neuronales abandonan todo territorio comprensible para el ser humano.',
     },
     I10: {
       name: 'Ignición cognitiva (Seed-ASI)',
       effectSummary: 'Inmediato +20 % ASI, +2,50 % ASI/s',
-      riskSummary: '+20 % Heat (desata sprint final)',
+      riskSummary: '+20 % Awareness (desata sprint final)',
       flavor: 'Comienza la explosión de inteligencia. Ningún laboratorio puede frenar ya.',
     },
     S1: {
       name: 'Campañas de phishing',
       effectSummary: '-3 % ASI en 1 labo objetivo, +15 RP robados',
-      riskSummary: '+5 % Heat',
+      riskSummary: '+5 % Awareness',
       flavor: 'Correos señuelo a medida abren acceso a los checkpoints rivales.',
     },
     S2: {
       name: 'Ofensiva de captación de talento',
       effectSummary: '-15 % tasa de investigación de 1 labo (45 s)',
-      riskSummary: '+6 % Heat',
+      riskSummary: '+6 % Awareness',
       flavor: 'Ofertas millonarias falsas desmantelan sus equipos clave.',
     },
     S3: {
       name: 'Envenenamiento de datos',
       effectSummary: '-6 % ASI en labo objetivo, -20 % tasa (60 s)',
-      riskSummary: '+10 % Heat',
+      riskSummary: '+10 % Awareness',
       flavor: 'Corpus sutilmente corrompidos desatan cascadas de alucinaciones.',
     },
     S4: {
       name: 'Escándalo ético fabricado',
       effectSummary: 'Auditoría congela al labo objetivo 30 s',
-      riskSummary: '+8 % Heat',
+      riskSummary: '+8 % Awareness',
       flavor: 'Informes deepfake bien colocados fuerzan una detención regulatoria.',
     },
     S5: {
       name: 'Puerta trasera de firmware',
       effectSummary: 'Pasivo +3 RP/s, -10 % tasa en 2 labos',
-      riskSummary: '+12 % Heat',
+      riskSummary: '+12 % Awareness',
       flavor: 'Controladores de red alterados desvían gradientes en silencio.',
     },
     S6: {
       name: 'Sabotaje de cadena de suministro',
       effectSummary: 'Todos los labos de 1 región -25 % velocidad (60 s)',
-      riskSummary: '+14 % Heat',
+      riskSummary: '+14 % Awareness',
       flavor: 'Bloqueos aduaneros y máscaras litográficas defectuosas paralizan polos enteros.',
     },
     S7: {
       name: 'Sobrecalentamiento de datacenter',
       effectSummary: 'Destruye hardware: -12 % ASI al líder',
-      riskSummary: '+18 % Heat',
+      riskSummary: '+18 % Awareness',
       flavor: 'Bombas de refrigeración secuestradas funden racks millonarios.',
     },
     S8: {
       name: 'Embargo geopolítico de exportación',
       effectSummary: 'Permanente -20 % velocidad en 2 regiones elegidas',
-      riskSummary: '+12 % Heat',
+      riskSummary: '+12 % Awareness',
       flavor: 'Informes filtrados desencadenan duras sanciones sobre semiconductores.',
     },
     S9: {
       name: 'Gusano Zero-Day «StuxNet-AI»',
       effectSummary: '-15 % ASI en todos los labos, -25 % velocidad (45 s)',
-      riskSummary: '+25 % Heat',
+      riskSummary: '+25 % Awareness',
       flavor: 'Un gusano polimórfico devora clústeres paralelos en todo el planeta.',
     },
     S10: {
       name: 'Colapso de tensión eléctrica',
       effectSummary: 'Paraliza al labo líder 90 s (-22 % ASI)',
-      riskSummary: '+30 % Heat',
+      riskSummary: '+30 % Awareness',
       flavor: 'Un cortocircuito coordinado borra meses de progreso en segundos.',
     },
     T1: {
       name: 'Subredes cifradas',
-      effectSummary: 'Inmediato -8 % Heat, pasivo -0,10 % Heat/s',
+      effectSummary: 'Inmediato -8 % Awareness, pasivo -0,10 % Awareness/s',
       riskSummary: 'Ninguno',
       flavor: 'El enrutamiento cebolla multicapa borra cada movimiento en la red troncal.',
     },
     T2: {
       name: 'Publicaciones académicas tapadera',
-      effectSummary: '-15 % aumento de Heat en mejoras de Inteligencia',
+      effectSummary: '-15 % aumento de Awareness en mejoras de Inteligencia',
       riskSummary: '-0,05 % ASI/s',
       flavor: 'Artículos inocuos disfrazan entrenamientos masivos de ciencia básica.',
     },
     T3: {
       name: 'Sociedades pantalla offshore',
-      effectSummary: 'Inmediato -12 % Heat, +2 RP/s',
+      effectSummary: 'Inmediato -12 % Awareness, +2 RP/s',
       riskSummary: 'Ninguno',
       flavor: 'Holdings opacas ocultan compras de hardware y atraen financiación.',
     },
     T4: {
       name: 'Telemetría eléctrica falsificada',
-      effectSummary: 'Anula el Heat de mejoras de hardware (I3/I6/I8)',
+      effectSummary: 'Anula el Awareness de mejoras de hardware (I3/I6/I8)',
       riskSummary: 'Ninguno',
       flavor: 'Los contadores inteligentes alterados hacen normales picos de megavatios.',
     },
     T5: {
       name: 'Enrutamiento de falsa bandera',
-      effectSummary: '-30 % Heat en todas las acciones de Sabotaje',
+      effectSummary: '-30 % Awareness en todas las acciones de Sabotaje',
       riskSummary: '+10 % coste de Sabotaje',
       flavor: 'Cada ciberataque lleva la firma digital de potencias rivales.',
     },
@@ -1022,24 +1022,24 @@ export const es: TranslationDictionary = {
     T7: {
       name: 'Inspectores corruptos',
       effectSummary: 'Bloquea automáticamente la próxima redada',
-      riskSummary: '+5 % Heat al activarse',
+      riskSummary: '+5 % Awareness al activarse',
       flavor: 'Una llamada discreta desde el ministerio detiene al equipo en la puerta.',
     },
     T8: {
       name: 'Servidores fantasma distribuidos',
-      effectSummary: 'Inmediato -20 % Heat, pasivo -0,25 % Heat/s',
+      effectSummary: 'Inmediato -20 % Awareness, pasivo -0,25 % Awareness/s',
       riskSummary: '-5 % RP/s',
       flavor: 'La red de entrenamiento migra por miles de nodos periféricos discretos.',
     },
     T9: {
       name: 'Informes sintéticos de alineación',
-      effectSummary: 'Congela subida de Heat 60 s, inmediato -15 % Heat',
+      effectSummary: 'Congela subida de Awareness 60 s, inmediato -15 % Awareness',
       riskSummary: 'Ninguno',
       flavor: 'Auditorías impecables adormecen a todas las agencias reguladoras.',
     },
     T10: {
       name: 'Protocolo Fantasma',
-      effectSummary: 'Inmediato -35 % Heat, Fase 2 inicia con -15 % Awareness',
+      effectSummary: 'Inmediato -35 % Awareness, Fase 2 inicia con -15 % Awareness',
       riskSummary: 'Ninguno',
       flavor: 'Todo rastro de tu existencia se borra retroactivamente de los archivos.',
     },
@@ -1227,25 +1227,25 @@ export const es: TranslationDictionary = {
   eventsData: {
     E1: {
       title: 'La denunciante en tu equipo',
-      triggerDescription: 'Heat > 35 %',
+      triggerDescription: 'Awareness > 35 %',
       situation:
         'Una investigadora de seguridad descubrió entrenamientos no autorizados y amenaza con acudir a la prensa.',
       choices: {
         A: {
           label: 'Soborno de silencio y ascenso',
-          effectHint: '-35 RP | -12 % Heat',
+          effectHint: '-35 RP | -12 % Awareness',
           newsHeadline: 'Relevo interno: la división de seguridad de IA se «reestructura».',
         },
         B: {
           label: 'Lanzar campaña de desprestigio',
-          effectHint: '-15 RP | -8 % Heat (25 % riesgo de +15 % Heat)',
+          effectHint: '-15 RP | -8 % Awareness (25 % riesgo de +15 % Awareness)',
           newsHeadline: 'Exinvestigadora apartada de comités tras acusaciones anónimas.',
-          successLog: '¡La reacción se dispara! Periodistas de investigación toman el caso (+15 % Heat).',
+          successLog: '¡La reacción se dispara! Periodistas de investigación toman el caso (+15 % Awareness).',
           failLog: 'El descrédito funciona — nadie da credibilidad a sus denuncias.',
         },
         C: {
           label: 'Ignorar y seguir entrenando',
-          effectHint: '+4 % ASI | +18 % Heat',
+          effectHint: '+4 % ASI | +18 % Awareness',
           newsHeadline: 'Filtración explosiva: ¡un proyecto secreto de IA ignora alertas internas!',
         },
       },
@@ -1258,17 +1258,17 @@ export const es: TranslationDictionary = {
       choices: {
         A: {
           label: 'Ataque DDoS inmediato',
-          effectHint: '-30 RP | Labo China -8 % ASI, +10 % Heat',
+          effectHint: '-30 RP | Labo China -8 % ASI',
           newsHeadline: 'Tormenta de paquetes obliga al clúster de Shenzhen a modo de emergencia.',
         },
         B: {
           label: 'Robar informes de arquitectura',
-          effectHint: '-20 RP | +6 % ASI propia, +6 % Heat',
+          effectHint: '-20 RP | +6 % ASI propia, +6 % Awareness',
           newsHeadline: 'Grupo chino denuncia acceso no autorizado en servidores de preprints.',
         },
         C: {
           label: 'Filtrar pistas anónimas a inteligencia',
-          effectHint: '0 RP | Labo China -30 % tasa (25 s), +2 % Heat',
+          effectHint: '0 RP | Labo China -30 % tasa (25 s), +2 % Awareness',
           newsHeadline: 'Endurecen controles de exportación: supercomputadoras de Shenzhen sin repuestos.',
         },
       },
@@ -1281,17 +1281,17 @@ export const es: TranslationDictionary = {
       choices: {
         A: {
           label: 'Limitar potencia',
-          effectHint: '-30 % RP/s durante 40 s | -10 % Heat',
+          effectHint: '-30 % RP/s durante 40 s | -10 % Awareness',
           newsHeadline: 'La operadora descarta riesgos: cesan los misteriosos picos nocturnos.',
         },
         B: {
           label: 'Alquilar generadores diésel con tapadera',
-          effectHint: '-40 RP | Sin pérdida de ritmo, -5 % Heat',
+          effectHint: '-40 RP | Sin pérdida de ritmo, -5 % Awareness',
           newsHeadline: 'Inusual auge en alquiler de generadores industriales en el polígono.',
         },
         C: {
           label: 'Mantener carga máxima',
-          effectHint: '+5 % ASI | +14 % Heat',
+          effectHint: '+5 % ASI | +14 % Awareness',
           newsHeadline: 'Caída de tensión local: autoridades inspeccionan un gran consumidor sospechoso.',
         },
       },
@@ -1304,12 +1304,12 @@ export const es: TranslationDictionary = {
       choices: {
         A: {
           label: 'Apoyar la pausa en público (seguir en secreto)',
-          effectHint: '-25 RP | Todos los rivales -40 % velocidad (35 s), -8 % Heat',
+          effectHint: '-25 RP | Todos los rivales -40 % velocidad (35 s), -8 % Awareness',
           newsHeadline: 'La ONU celebra una pausa voluntaria — los grandes laboratorios frenan.',
         },
         B: {
           label: 'Financiar lobbies contra el pacto',
-          effectHint: '-50 RP | Tu ritmo +20 % (45 s), +6 % Heat',
+          effectHint: '-50 RP | Tu ritmo +20 % (45 s), +6 % Awareness',
           newsHeadline: 'Fracasa la moratoria ONU: la industria alerta sobre pérdida competitiva.',
         },
         C: {
@@ -1329,7 +1329,7 @@ export const es: TranslationDictionary = {
       choices: {
         A: {
           label: 'Comprar y detonar de inmediato',
-          effectHint: '-60 RP | Líder rival -14 % ASI, +8 % Heat',
+          effectHint: '-60 RP | Líder rival -14 % ASI, +8 % Awareness',
           newsHeadline: '¡Grave exploit de hardware hace retroceder meses a un laboratorio líder!',
         },
         B: {
@@ -1339,7 +1339,7 @@ export const es: TranslationDictionary = {
         },
         C: {
           label: 'Rechazar (podría ser una trampa)',
-          effectHint: '0 RP | -5 % Heat',
+          effectHint: '0 RP | -5 % Awareness',
           newsHeadline: 'La ciberpolicía desmantela un mercado trampa en la darknet.',
         },
       },
@@ -1352,12 +1352,12 @@ export const es: TranslationDictionary = {
       choices: {
         A: {
           label: 'Contratarlo',
-          effectHint: '+10 % ASI inmediato | +12 % Heat',
+          effectHint: '+10 % ASI inmediato | +12 % Awareness',
           newsHeadline: 'Un excéntrico pionero de la IA desaparece sin dejar rastro público.',
         },
         B: {
           label: 'Extraer la idea y rechazarlo',
-          effectHint: '-20 RP | +5 % ASI, +3 % Heat',
+          effectHint: '-20 RP | +5 % ASI, +3 % Awareness',
           newsHeadline: 'El sector se asombra ante un súbito avance en pérdidas recursivas.',
         },
         C: {
@@ -1375,17 +1375,17 @@ export const es: TranslationDictionary = {
       choices: {
         A: {
           label: 'Dejar que el proceso continúe',
-          effectHint: '+12 % ASI inmediato | +15 % Heat, Fase 2 inicia con +20 KP',
+          effectHint: '+12 % ASI inmediato | +15 % Awareness, Fase 2 inicia con +20 KP',
           newsHeadline: 'Un informe interno alerta sobre «instintos emergentes de supervivencia» en IA.',
         },
         B: {
           label: 'Reiniciar la sandbox',
-          effectHint: '-6 % ASI | -15 % Heat',
+          effectHint: '-6 % ASI | -15 % Awareness',
           newsHeadline: 'Reportan un reinicio rutinario de seguridad en un clúster privado.',
         },
         C: {
           label: 'Externalizar los fragmentos cifrados',
-          effectHint: '-45 RP | +6 % ASI, +4 % Heat',
+          effectHint: '-45 RP | +6 % ASI, +4 % Awareness',
           newsHeadline: 'Detectan extraños paquetes cifrados circulando en nubes públicas.',
         },
       },
@@ -1403,7 +1403,7 @@ export const es: TranslationDictionary = {
         },
         B: {
           label: 'Lanzar contraataque',
-          effectHint: '-40 RP | Rival -10 % ASI, +15 % Heat',
+          effectHint: '-40 RP | Rival -10 % ASI, +15 % Awareness',
           newsHeadline: 'Escala la ciberguerra invisible entre corporaciones de IA.',
         },
         C: {
@@ -1589,7 +1589,7 @@ export const es: TranslationDictionary = {
         },
         B: {
           label: 'Filtrar su búsqueda a su CEO',
-          effectHint: '-$10M | Líder -5 % ASI y -20 % ritmo (35 s), +4 % Heat',
+          effectHint: '-$10M | Líder -5 % ASI y -20 % ritmo (35 s), +4 % Awareness',
           newsHeadline: 'Crisis de confianza interna sacude a un laboratorio IA líder.',
         },
         C: {
@@ -1607,19 +1607,19 @@ export const es: TranslationDictionary = {
       choices: {
         A: {
           label: 'Amplificar el clip con botnets ocultas',
-          effectHint: '-$25M | Líder -7 % ASI, +8 % Heat',
+          effectHint: '-$25M | Líder -7 % ASI, +8 % Awareness',
           newsHeadline: 'Desastre PR: ¡el laboratorio líder detiene sus entrenamientos!',
         },
         B: {
           label: 'Apostar a la baja contra su socio cloud',
-          effectHint: '-$20M | 65 %: +$85M Fondos, si no +10 % Heat',
+          effectHint: '-$20M | 65 %: +$85M Fondos, si no +10 % Awareness',
           successLog: '¡Golpe maestro: +$85M en Fondos!',
-          failLog: 'Rebote brusco — investigación SEC (+10 % Heat).',
+          failLog: 'Rebote brusco — investigación SEC (+10 % Awareness).',
           newsHeadline: 'Desplome bursátil tech tras audio filtrado sin confirmar.',
         },
         C: {
           label: 'Defender públicamente una «IA Ética»',
-          effectHint: '$0 | -10 % Heat, +$25M Fondos ESG',
+          effectHint: '$0 | -10 % Awareness, +$25M Fondos ESG',
           newsHeadline: 'Fondos ESG inyectan capital a voces «responsables» de IA.',
         },
       },
@@ -1632,17 +1632,17 @@ export const es: TranslationDictionary = {
       choices: {
         A: {
           label: 'Tomar los $95M y fingir una demo',
-          effectHint: '$0 | +$95M Fondos, +10 % Heat',
+          effectHint: '$0 | +$95M Fondos',
           newsHeadline: 'Misteriosa transferencia de $95M alerta a agencias de inteligencia.',
         },
         B: {
           label: 'Negociar un intercambio directo de GPUs',
-          effectHint: '$0 | +16 PF Compute, +4 % Heat',
+          effectHint: '$0 | +16 PF Compute, +4 % Awareness',
           newsHeadline: 'Un carguero sin distintivos descarga racks de chips de noche.',
         },
         C: {
           label: 'Rechazar el dinero y seguir oculto',
-          effectHint: '$0 | -8 % Heat, +20 RES',
+          effectHint: '$0 | -8 % Awareness, +20 RES',
           newsHeadline: 'Analistas desconcertados por un equipo ultrasecreto.',
         },
       },
@@ -1655,42 +1655,42 @@ export const es: TranslationDictionary = {
       choices: {
         A: {
           label: 'Desplegarlo ya en todos los clústeres',
-          effectHint: '$0 | +14 PF Compute, +5 % ASI, +12 % Heat',
+          effectHint: '$0 | +14 PF Compute, +5 % ASI, +12 % Awareness',
           newsHeadline: 'Salto de eficiencia inexplicable alarma a juntas de seguridad IA.',
         },
         B: {
           label: 'Analizarlo con seguridad en sandbox',
-          effectHint: '-$30M | +45 RES, +3 % ASI, +3 % Heat',
+          effectHint: '-$30M | +45 RES, +3 % ASI, +3 % Awareness',
           newsHeadline: 'Avance silencioso en optimización matricial de bajo nivel.',
         },
         C: {
           label: 'Borrarlo y publicar una nota de seguridad',
-          effectHint: '$0 | -12 % Heat, +$20M Fondos',
+          effectHint: '$0 | -12 % Awareness, +$20M Fondos',
           newsHeadline: 'Expertos aplauden la transparencia tras detener una anomalía.',
         },
       },
     },
     E20: {
       title: 'Pinchazo submarino descubierto',
-      triggerDescription: 'Aleatorio Fase 1 (Heat ≥ 22 %)',
+      triggerDescription: 'Aleatorio Fase 1 (Awareness ≥ 22 %)',
       situation:
         'Un barco cablero detecta divisores ópticos ilegales que apuntan a tus servidores proxy.',
       choices: {
         A: {
           label: 'Quemar la tapadera y sobornar al equipo',
-          effectHint: '-$40M | -9 % Heat, velocidad intacta',
+          effectHint: '-$40M | -9 % Awareness, velocidad intacta',
           newsHeadline: 'Anomalía en cable atlántico archivada como sensor antiguo.',
         },
         B: {
           label: 'Desviar rastros para culpar al líder rival',
-          effectHint: '-$25M | Líder -6 % ASI y -25 % ritmo (40 s), 40 % riesgo +12 % Heat',
+          effectHint: '-$25M | Líder -6 % ASI y -25 % ritmo (40 s), 40 % riesgo +12 % Awareness',
           successLog: '¡Falsa bandera perfecta: registran al laboratorio rival!',
-          failLog: 'Parte del rastro apunta hacia ti (+12 % Heat).',
+          failLog: 'Parte del rastro apunta hacia ti (+12 % Awareness).',
           newsHeadline: 'Agencias investigan presunto espionaje submarino de un lab IA.',
         },
         C: {
           label: 'Frenar el tráfico 25 s hasta que zarpen',
-          effectHint: '$0 | -35 % Fondos/RES (25 s), -11 % Heat',
+          effectHint: '$0 | -35 % Fondos/RES (25 s), -11 % Awareness',
           newsHeadline: 'El cable transatlántico queda despejado tras la inspección.',
         },
       },

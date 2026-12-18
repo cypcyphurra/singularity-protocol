@@ -185,7 +185,7 @@ async function fetchJsonWithTimeout(url, timeoutMs = 2600) {
   try {
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { Accept: 'application/json', 'User-Agent': 'SingularityProtocol/1.0' },
+      headers: { Accept: 'application/json', 'User-Agent': 'SingularityProtocol/1.1' },
     });
     if (!res.ok) return null;
     return await res.json();

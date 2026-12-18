@@ -894,7 +894,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               : bubble.type === 'funding'
                 ? { fill: '#15803d', ring: '#4ade80', text: '$M', glyph: '+' }
                 : bubble.type === 'heat_clear'
-                  ? { fill: '#059669', ring: '#34d399', text: '-H', glyph: '' }
+                  ? { fill: '#059669', ring: '#34d399', text: '-AWR', glyph: '' }
                   : bubble.type === 'kp'
                     ? { fill: '#7e22ce', ring: '#c084fc', text: 'KP', glyph: '+' }
                     : { fill: '#dc2626', ring: '#38bdf8', text: '-KS', glyph: '' };

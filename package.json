@@ -1,7 +1,7 @@
 {
   "name": "singularity-protocol",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "SINGULARITY PROTOCOL — Strategisches KI-Simulationsspiel (PWA & Capacitor)",
   "type": "module",
   "scripts": {

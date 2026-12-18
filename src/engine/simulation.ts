@@ -914,26 +914,8 @@ export function computeRates(state: GameState): ComputedRates {
   const isJensenOverclockActive = perks.jensenBoostUntil > now;
   const isSpyActive = perks.spyBoostUntil > now;
 
-  // Effektive Phase-1-Awareness (0-100 %): steigt stark durch Heat/Surge, sinkt garantiert durch Tarnung (T1-T10) & Lobby-Spins!
-  let stealthUpgradeCount = 0;
-  for (const id of owned) {
-    if (UPGRADE_MAP[id]?.category === 'stealth') {
-      stealthUpgradeCount += 1;
-    }
-  }
-  const rawP1Awareness = clamp(
-    state.heat * 0.85 +
-      Math.max(0, sys.intelligenceSurge - 10) * 0.58 +
-      Math.max(0, sys.exposurePressure - 15) * 0.25 -
-      stealthUpgradeCount * 5 -
-      (owned.has('T6') ? 8 : 0) +
-      (state.p1AwarenessOffset ?? 0),
-    0,
-    100,
-  );
-  const effectiveP1Awareness = isPoliticalShieldActive
-    ? rawP1Awareness * 0.7
-    : rawP1Awareness;
+  // Phase 1: Heat === Awareness (eine einzige einheitliche Verdachts-/Aufmerksamkeits-Metrik 0-100 %)
+  const effectiveP1Awareness = clamp(state.heat, 0, 100);
   const politicalInterferencePct = effectiveP1Awareness;
 
   const p1IncomeProfile = computeAwarenessIncomeProfile(effectiveP1Awareness, 1);
@@ -1042,6 +1024,9 @@ export function computeRates(state: GameState): ComputedRates {
     heatPerSec =
       (baseHeat + effectiveClusterHeat + auditHeat + systemHeat) * diff.heatGainMult +
       heatCoolPerSec;
+    if (isPoliticalShieldActive && heatPerSec > 0) {
+      heatPerSec *= 0.7;
+    }
   }
 
   // Phase 2 rates
@@ -2046,12 +2031,7 @@ export function purchaseUpgrade(
       100,
     );
     if (upgrade.category === 'stealth') {
-      // Jedes Tarnungs-Upgrade (T1-T10) senkt Awareness & Heat spürbar!
-      next.p1AwarenessOffset = clamp(
-        (next.p1AwarenessOffset ?? 0) - 8,
-        -45,
-        50,
-      );
+      // Jedes Tarnungs-Upgrade (T1-T10) senkt Awareness spürbar!
       if (typeof e.instantHeat !== 'number' || e.instantHeat >= 0) {
         next.heat = clamp(next.heat - 8, 0, 100);
       }
@@ -3320,11 +3300,11 @@ export function activateFundingPerk(
   let spin: PerkSpinData | undefined;
 
   const shiftP1Awareness = (delta: number) => {
-    next.p1AwarenessOffset = clamp(
-      (next.p1AwarenessOffset ?? 0) + delta,
-      -55,
-      65,
-    );
+    if (delta < 0) {
+      next.heat = clamp(next.heat + delta, 0, 100);
+    } else if (delta > 0) {
+      next.heat = applyHeatDelta(next, delta, rates.isHeatFrozen);
+    }
   };
 
   switch (perkId) {
@@ -3498,13 +3478,12 @@ export function activateFundingPerk(
       }));
       const winIdx = pickWeightedSegmentIndex(segments);
       const picked = drops[winIdx];
-      next.heat = clamp(next.heat + picked.heat, 0, 100);
+      next.heat = clamp(next.heat - picked.pct, 0, 100);
       next.systems.intelligenceSurge = clamp(
         next.systems.intelligenceSurge - 18,
         0,
         100,
       );
-      shiftP1Awareness(-Math.round(picked.pct * 0.65));
       next.perks.politicalShieldUntil = Math.max(
         next.perks.politicalShieldUntil,
         next.elapsedSec + picked.shield,
@@ -3626,16 +3605,16 @@ export function activateFundingPerk(
           p.loseExtraFundingLoss,
         );
         next.funding = Math.max(0, next.funding - extraLoss);
-        next.heat = applyHeatDelta(next, p.loseHeatDelta, rates.isHeatFrozen);
+        const affairAwr = Math.round((p.loseHeatDelta + p.loseAwarenessDelta) / 2);
+        shiftP1Awareness(affairAwr);
         next.systems.intelligenceSurge = clamp(
           next.systems.intelligenceSurge + 16,
           0,
           100,
         );
-        shiftP1Awareness(p.loseAwarenessDelta);
         next.floatingFeedbacks = addFeedback(
           next.floatingFeedbacks,
-          `+${p.loseAwarenessDelta}% AWR AFFAIR!`,
+          `+${affairAwr}% AWR AFFAIR!`,
           hqCoords.x,
           hqCoords.y - 20,
           'crimson',
@@ -3682,7 +3661,7 @@ export function activateFundingPerk(
         {
           id: 'poach_bad',
           shortLabel: '+1 TAL / +12% AWR',
-          detailText: '+1 Talent only — leak triggers +12% Awareness & +6% Heat',
+          detailText: '+1 Talent only — leak triggers +12% Awareness',
           tone: 'bad',
           weight: 25,
         },
@@ -3690,7 +3669,6 @@ export function activateFundingPerk(
       const winIdx = pickWeightedSegmentIndex(segments);
       const tGain = winIdx === 0 ? 3 : winIdx === 1 ? 2 : 1;
       const rivalLoss = winIdx === 0 ? 4 : winIdx === 1 ? 2.5 : 1;
-      const heatAdd = winIdx === 0 ? 2 : winIdx === 1 ? 3 : 6;
       const awrAdd = winIdx === 0 ? 2 : winIdx === 1 ? 5 : 12;
 
       next.talents = clamp(
@@ -3711,7 +3689,6 @@ export function activateFundingPerk(
           },
         ],
       };
-      next.heat = applyHeatDelta(next, heatAdd, rates.isHeatFrozen);
       shiftP1Awareness(awrAdd);
       next.cyberArcs = addArc(
         next.cyberArcs,
@@ -3765,7 +3742,7 @@ export function activateFundingPerk(
         {
           id: 'spy_bad',
           shortLabel: 'CAUGHT +15% AWR',
-          detailText: 'Mole exposed! Only +12 RES, +15% Awareness & +7% Heat',
+          detailText: 'Mole exposed! Only +12 RES & +15% Awareness',
           tone: 'bad',
           weight: 25,
         },
@@ -3777,11 +3754,6 @@ export function activateFundingPerk(
       if (winIdx !== 2) {
         next.perks.spyBoostUntil = next.elapsedSec + p.durationSec;
       }
-      next.heat = applyHeatDelta(
-        next,
-        winIdx === 2 ? 7 : 3,
-        rates.isHeatFrozen,
-      );
       shiftP1Awareness(winIdx === 0 ? 3 : winIdx === 1 ? 6 : 15);
       next.cyberArcs = addArc(
         next.cyberArcs,
@@ -3860,11 +3832,6 @@ export function activateFundingPerk(
           asi: clamp(next.rivals[leaderId].asi - rivalDrop, 0, 100),
         };
       }
-      next.heat = applyHeatDelta(
-        next,
-        winIdx === 2 ? 9 : 4,
-        rates.isHeatFrozen,
-      );
       shiftP1Awareness(winIdx === 0 ? 8 : winIdx === 1 ? 12 : 22);
       next.cyberArcs = addArc(
         next.cyberArcs,
@@ -3927,7 +3894,7 @@ export function activateFundingPerk(
         {
           id: 'short_sec',
           shortLabel: 'SEC +18% AWR',
-          detailText: 'SEC probe! $0 return, +18% Awareness & +9% Heat',
+          detailText: 'SEC probe! $0 return & +18% Awareness',
           tone: 'disaster',
           weight: 20,
         },
@@ -3935,9 +3902,6 @@ export function activateFundingPerk(
       const winIdx = pickWeightedSegmentIndex(segments);
       const payout = winIdx === 0 ? 90 : winIdx === 1 ? 64 : winIdx === 2 ? 26 : 0;
       next.funding += payout;
-      if (winIdx === 3) {
-        next.heat = applyHeatDelta(next, 9, rates.isHeatFrozen);
-      }
       shiftP1Awareness(winIdx === 0 ? 3 : winIdx === 1 ? 5 : winIdx === 2 ? 7 : 18);
       next.floatingFeedbacks = addFeedback(
         next.floatingFeedbacks,
@@ -4639,15 +4603,6 @@ export function tickSimulation(
     next.asi = clamp(next.asi + rates.asiPerSec * dt, 0, 100);
     next.heat = clamp(next.heat + rates.heatPerSec * dt, 0, 100);
     next.stats.peakHeat = Math.max(next.stats.peakHeat, next.heat);
-    // Lobby-Erleichterungen & Affären-Strafen klingen langsam über Zeit ab
-    const prevOffset = next.p1AwarenessOffset ?? 0;
-    if (Math.abs(prevOffset) > 0.05) {
-      const decay = 0.09 * dt;
-      next.p1AwarenessOffset =
-        prevOffset > 0
-          ? Math.max(0, prevOffset - decay)
-          : Math.min(0, prevOffset + decay);
-    }
 
     let globalRivalMult = 1;
     for (const mod of activeModifiers) {
@@ -5470,11 +5425,10 @@ export function tickSimulation(
         }
         if (eff.awarenessDelta) {
           if (next.phase === 1) {
-            next.p1AwarenessOffset = clamp(
-              (next.p1AwarenessOffset ?? 0) + eff.awarenessDelta,
-              -55,
-              65,
-            );
+            next.heat =
+              eff.awarenessDelta < 0
+                ? clamp(next.heat + eff.awarenessDelta, 0, 100)
+                : applyHeatDelta(next, eff.awarenessDelta, rates.isHeatFrozen);
           } else {
             next.awareness = clamp(next.awareness + eff.awarenessDelta, 0, 100);
           }

@@ -335,7 +335,7 @@ export const StartScreen: React.FC<StartScreenProps> = ({
         </div>
 
         <p className="text-[9.5px] font-mono uppercase tracking-wider text-cyan-500/60">
-          {t.start.footer}
+          v1.1.0 • {t.start.footer}
         </p>
       </div>
     </div>

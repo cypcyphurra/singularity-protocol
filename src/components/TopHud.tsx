@@ -5,7 +5,6 @@ import {
   Coins,
   DollarSign,
   Eye,
-  Flame,
   Network,
   Pause,
   ShieldCheck,
@@ -146,9 +145,8 @@ export const TopHud: React.FC<TopHudProps> = ({
     const leadingRivalId = getLeadingRivalId(state);
     const leadingRivalAsi = state.rivals[leadingRivalId]?.asi ?? 0;
     const leadingRivalName = t.rivals[leadingRivalId]?.name ?? '';
-    const heatCritical = state.heat >= 80;
-    const heatWarn = state.heat >= 55 && state.heat < 80;
-    const awarenessPct = Math.round(rates.effectiveAwarenessPct);
+    const awarenessCritical = state.heat >= 80;
+    const awarenessWarn = state.heat >= 50 && state.heat < 80;
     const incomePct = Math.round(rates.awarenessIncomeMult * 100);
     const tier = rates.awarenessIncomeTier;
     const lowFunding = (state.funding ?? 0) < 15 || tier === 'frozen';
@@ -165,7 +163,7 @@ export const TopHud: React.FC<TopHudProps> = ({
 
     return (
       <div className="pt-safe pl-safe pr-safe relative z-20 px-2 py-1.5 bg-[#020810] border-b border-cyan-400/35">
-        <div className="max-w-5xl mx-auto grid grid-cols-[0.92fr_1.3fr_0.98fr] sm:grid-cols-12 gap-1.5 items-stretch">
+        <div className="max-w-5xl mx-auto grid grid-cols-[0.9fr_1.28fr_1.02fr] sm:grid-cols-12 gap-1.5 items-stretch">
           {/* PRIMARY CURRENCY: Funding ($M) — tap opens Perks/Investments */}
           <button
             type="button"
@@ -211,11 +209,6 @@ export const TopHud: React.FC<TopHudProps> = ({
                 </span>
               )}
             </div>
-            {awarenessPct >= 45 && (
-              <div className="text-[8.5px] font-mono text-amber-300 truncate mt-0.5">
-                {t.hud.awareness}: {awarenessPct}%
-              </div>
-            )}
           </button>
 
           {/* ASI Progress vs Leading Rival */}
@@ -260,12 +253,12 @@ export const TopHud: React.FC<TopHudProps> = ({
             </div>
           </div>
 
-          {/* Heat / Suspicion */}
+          {/* Awareness (Unified Heat = Awareness) */}
           <div
             className={`sm:col-span-4 px-2 py-1 border transition-colors flex flex-col justify-between min-w-0 ${
-              heatCritical
+              awarenessCritical
                 ? 'bg-rose-950/75 border-rose-400 animate-pulse'
-                : heatWarn
+                : awarenessWarn
                   ? 'bg-amber-950/45 border-amber-400/65'
                   : 'bg-[#040d18] border-cyan-500/30'
             }`}
@@ -273,16 +266,16 @@ export const TopHud: React.FC<TopHudProps> = ({
             <div className="flex items-center justify-between gap-1 text-[9.5px] font-mono">
               <span
                 className={`flex items-center gap-1 uppercase font-extrabold min-w-0 ${
-                  heatCritical
+                  awarenessCritical
                     ? 'text-rose-300 wg-glow-red'
-                    : heatWarn
+                    : awarenessWarn
                       ? 'text-amber-300'
                       : 'text-cyan-200'
                 }`}
               >
-                <Flame className="w-3 h-3 shrink-0" />
-                <span className="shrink-0">{t.hud.heat}</span>
-                <span className="text-[8px] font-normal text-slate-400 normal-case truncate">
+                <Eye className="w-3 h-3 shrink-0" />
+                <span className="truncate">{t.hud.awareness}</span>
+                <span className="hidden sm:inline text-[8px] font-normal text-slate-400 normal-case truncate">
                   ({t.hud.suspicion})
                 </span>
               </span>
@@ -305,17 +298,18 @@ export const TopHud: React.FC<TopHudProps> = ({
             <div className="relative h-1.5 mt-1 bg-[#02060b] border border-white/15 overflow-hidden">
               <div
                 className={`h-full transition-all duration-200 ${
-                  heatCritical
+                  awarenessCritical
                     ? 'bg-gradient-to-r from-red-600 to-rose-400'
-                    : heatWarn
+                    : awarenessWarn
                       ? 'bg-gradient-to-r from-amber-600 to-amber-300'
                       : 'bg-gradient-to-r from-emerald-500 to-cyan-400'
                 }`}
                 style={{ width: `${Math.min(100, state.heat)}%` }}
               />
             </div>
-            <div className="flex justify-between items-center gap-1 text-[8.5px] font-mono text-slate-400 uppercase mt-0.5">
-              <span className="tabular-nums truncate">
+            <div className="flex justify-between items-center gap-1 text-[8.5px] font-mono text-slate-400 mt-0.5">
+              <span className="truncate sm:hidden">{t.hud.suspicion}</span>
+              <span className="tabular-nums truncate uppercase">
                 {rates.isHeatFrozen
                   ? t.hud.heatFrozen
                   : `${heatPerSec >= 0 ? '+' : ''}${formatDecimal(heatPerSec, 2, locale)}%/s`}
