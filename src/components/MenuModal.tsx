@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { DIFFICULTY_MAP } from '../config/gameData';
 import { SCOREBOARD_I18N } from '../config/scoreboardI18n';
+import { TUTORIAL_I18N } from '../config/tutorialI18n';
 import { useI18n } from '../i18n';
 import type { GameState } from '../types/game';
 import { isNativeApp } from '../utils/nativeBridge';
@@ -38,6 +39,7 @@ interface MenuModalProps {
   onToggleHaptics: () => void;
   onManualSave: () => void;
   onOpenScoreboard?: () => void;
+  onStartTutorial?: () => void;
   onRestart: () => void;
   onClose: () => void;
 }
@@ -53,11 +55,13 @@ export const MenuModal: React.FC<MenuModalProps> = ({
   onToggleHaptics,
   onManualSave,
   onOpenScoreboard,
+  onStartTutorial,
   onRestart,
   onClose,
 }) => {
   const { locale, t } = useI18n();
   const sb = SCOREBOARD_I18N[locale];
+  const tut = TUTORIAL_I18N[locale] ?? TUTORIAL_I18N.en;
   const [confirmReset, setConfirmReset] = useState(false);
   const [savedBanner, setSavedBanner] = useState(false);
 
@@ -244,8 +248,19 @@ export const MenuModal: React.FC<MenuModalProps> = ({
             </p>
           </div>
 
-          {/* Scoreboard, Save & Reset Actions */}
+          {/* Scoreboard, Tutorial, Save & Reset Actions */}
           <div className="space-y-2">
+            {onStartTutorial && (
+              <button
+                type="button"
+                onClick={onStartTutorial}
+                className="touch-target w-full flex items-center justify-center gap-2 rounded-xl border border-emerald-400/45 bg-emerald-950/30 hover:bg-emerald-950/55 text-emerald-200 font-mono text-xs font-bold uppercase"
+              >
+                <HelpCircle className="w-4 h-4 text-emerald-300" />
+                <span>{tut.restartBtn}</span>
+              </button>
+            )}
+
             {onOpenScoreboard && (
               <button
                 type="button"

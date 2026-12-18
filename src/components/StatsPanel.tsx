@@ -5,9 +5,7 @@ import {
   BarChart3,
   Brain,
   Coins,
-  Eye,
   Globe,
-  Newspaper,
   Skull,
   Sliders,
   Snowflake,
@@ -137,7 +135,7 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
         </div>
 
         <div className="p-4 flex-1 custom-scroll space-y-5 pb-8">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 font-mono">
+          <div className="grid grid-cols-2 gap-2 font-mono">
             <div className="bg-black/30 border border-white/10 rounded-xl p-2.5">
               <div className="text-[10px] text-slate-400 uppercase">
                 {isPhase2 ? t.stats.kpRate : t.perks.availableFunding}
@@ -164,22 +162,6 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
                 {isPhase2
                   ? `-${formatDecimal(rates.extinctionPctPerSec * scale, 2, locale)}%/s`
                   : `+${formatDecimal(rates.asiPerSec * scale, 2, locale)}%/s`}
-              </div>
-            </div>
-            <div className="bg-black/30 border border-white/10 rounded-xl p-2.5">
-              <div className="text-[10px] text-slate-400 uppercase">
-                {t.stats.bubbles}
-              </div>
-              <div className="text-base font-bold text-white">
-                {state.stats.bubblesCollected}
-              </div>
-            </div>
-            <div className="bg-black/30 border border-white/10 rounded-xl p-2.5">
-              <div className="text-[10px] text-slate-400 uppercase">
-                {t.stats.events}
-              </div>
-              <div className="text-base font-bold text-amber-300">
-                {state.stats.eventsResolved} / 25
               </div>
             </div>
           </div>
@@ -310,24 +292,6 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
                             ? t.systems.status.supplyWarn
                             : t.systems.status.supplyNominal,
                     actionId: 'bulk_supply' as SystemActionId,
-                  },
-                  {
-                    id: 'risk',
-                    Icon: Eye,
-                    title: t.systems.metrics.risk.title,
-                    desc: t.systems.metrics.risk.desc,
-                    value: rates.systems.exposurePressure,
-                    barPct: Math.min(100, rates.systems.exposurePressure),
-                    severity: rates.systems.exposureState,
-                    statusText:
-                      rates.systems.exposureState === 'bonus'
-                        ? t.systems.status.riskBonus
-                        : rates.systems.exposureState === 'critical'
-                          ? t.systems.status.riskCrit
-                          : rates.systems.exposureState === 'warning'
-                            ? t.systems.status.riskWarn
-                            : t.systems.status.riskNominal,
-                    actionId: null,
                   },
                   {
                     id: 'energy',
@@ -660,31 +624,6 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({
               </div>
             </section>
           )}
-
-          <section>
-            <div className="flex items-center gap-1.5 text-xs font-mono font-bold uppercase text-slate-300 mb-2">
-              <Newspaper className="w-4 h-4" />
-              <span>{t.stats.newsLogSection}</span>
-            </div>
-            <div className="space-y-1.5 max-h-48 custom-scroll pr-1">
-              {state.newsFeed.slice(0, 10).map((item) => (
-                <div
-                  key={item.id}
-                  className={`text-xs px-3 py-2 rounded-lg border ${
-                    item.severity === 'critical'
-                      ? 'bg-red-950/35 border-red-500/35 text-red-200'
-                      : item.severity === 'warning'
-                        ? 'bg-amber-950/30 border-amber-500/30 text-amber-200'
-                        : item.severity === 'phase2'
-                          ? 'bg-purple-950/30 border-purple-500/30 text-purple-200'
-                          : 'bg-slate-900/70 border-slate-800 text-slate-300'
-                  }`}
-                >
-                  {item.text}
-                </div>
-              ))}
-            </div>
-          </section>
         </div>
       </div>
     </div>

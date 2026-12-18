@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BALANCE } from './config/balance';
 import { UPGRADES } from './config/gameData';
+import type { TutorialStepId } from './config/tutorialI18n';
 import { BottomNav, type ActiveTab } from './components/BottomNav';
+import { EasyTutorialOverlay } from './components/EasyTutorialOverlay';
 import { EndGameModal } from './components/EndGameModal';
 import { EventModal } from './components/EventModal';
-import { GuidedModeBanner } from './components/GuidedModeBanner';
 import { HqSelectionScreen } from './components/HqSelectionScreen';
 import {
   MenuModal,
   type BeforeInstallPromptEvent,
 } from './components/MenuModal';
-import { NewsTicker } from './components/NewsTicker';
 import { PerksPanel } from './components/PerksPanel';
 import { PerkWheelModal } from './components/PerkWheelModal';
 import { PhaseTransitionOverlay } from './components/PhaseTransitionOverlay';
@@ -79,9 +79,11 @@ import {
   loadGameState,
   loadMetaProgress,
   loadMusicPreference,
+  loadTutorialSkipped,
   recordVictoryProgress,
   saveGameState,
   saveMusicPreference,
+  saveTutorialSkipped,
 } from './utils/storage';
 
 const UPGRADE_CATEGORIES: UpgradeCategory[] = [
@@ -131,6 +133,14 @@ export const App: React.FC = () => {
   const [toastText, setToastText] = useState<string | null>(null);
   const [activeWorldAlerts, setActiveWorldAlerts] = useState<WorldAlertItem[]>([]);
   const [worldAlertHistory, setWorldAlertHistory] = useState<WorldAlertItem[]>([]);
+  const [tutorialSkipped, setTutorialSkipped] = useState<boolean>(() =>
+    loadTutorialSkipped(),
+  );
+  const [tutorialQueue, setTutorialQueue] = useState<{
+    steps: TutorialStepId[];
+    index: number;
+  } | null>(null);
+  const seenTutorialMilestonesRef = useRef<Set<string>>(new Set());
   const [installPrompt, setInstallPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const [pendingSpin, setPendingSpin] = useState<{
@@ -159,6 +169,24 @@ export const App: React.FC = () => {
 
   const selectedDifficultyRef = useRef<DifficultyId>(selectedDifficulty);
   selectedDifficultyRef.current = selectedDifficulty;
+
+  const isTutorialOpen =
+    tutorialQueue !== null && tutorialQueue.steps.length > 0;
+  const isTutorialOpenRef = useRef<boolean>(isTutorialOpen);
+  isTutorialOpenRef.current = isTutorialOpen;
+
+  // Auto-pause whenever ANY menu, panel, region card, modal, or tutorial covers the world map
+  const isOverlayPaused =
+    activeTab !== null ||
+    selectedRegionId !== null ||
+    scoreboardOpen ||
+    pendingSpin !== null ||
+    Boolean(gameState.activeEventId) ||
+    gameState.status === 'phase_transition' ||
+    isTutorialOpen;
+
+  const overlayPausedRef = useRef<boolean>(isOverlayPaused);
+  overlayPausedRef.current = isOverlayPaused;
 
   const toastTimerRef = useRef<number | null>(null);
 
@@ -307,7 +335,7 @@ export const App: React.FC = () => {
         if (
           prev.status !== 'menu' &&
           prev.status !== 'select_hq' &&
-          !pendingSpinRef.current
+          !overlayPausedRef.current
         ) {
           const {
             state: next,
@@ -411,6 +439,10 @@ export const App: React.FC = () => {
         setScoreboardOpen(false);
         return;
       }
+      if (isTutorialOpenRef.current) {
+        setTutorialQueue(null);
+        return;
+      }
       if (activeTabRef.current !== null) {
         setActiveTab(null);
         return;
@@ -462,7 +494,10 @@ export const App: React.FC = () => {
       }
 
       if (e.key === 'Escape') {
-        if (activeTabRef.current !== null) {
+        if (isTutorialOpenRef.current) {
+          e.preventDefault();
+          setTutorialQueue(null);
+        } else if (activeTabRef.current !== null) {
           e.preventDefault();
           setActiveTab(null);
         } else if (selectedRegionRef.current !== null) {
@@ -495,6 +530,53 @@ export const App: React.FC = () => {
   }, []);
 
   const rates = useMemo(() => computeRates(gameState), [gameState]);
+
+  // Contextual Easy-Mode tutorial milestones (only if not skipped and no other overlay is open)
+  useEffect(() => {
+    if (
+      gameState.difficulty !== 'easy' ||
+      gameState.status !== 'playing' ||
+      tutorialSkipped ||
+      isOverlayPaused
+    ) {
+      return;
+    }
+
+    const seen = seenTutorialMilestonesRef.current;
+    if (
+      gameState.phase === 1 &&
+      gameState.heat >= 50 &&
+      !seen.has('p1_heat')
+    ) {
+      seen.add('p1_heat');
+      setTutorialQueue({ steps: ['p1_heat_warn'], index: 0 });
+      return;
+    }
+
+    const sys = rates.systems;
+    const anySystemWarn =
+      sys.surgeState === 'warning' ||
+      sys.surgeState === 'critical' ||
+      sys.resourceState === 'warning' ||
+      sys.resourceState === 'critical' ||
+      sys.energyState === 'warning' ||
+      sys.energyState === 'critical' ||
+      sys.thermalState === 'warning' ||
+      sys.thermalState === 'critical';
+
+    if (anySystemWarn && !seen.has('p1_system')) {
+      seen.add('p1_system');
+      setTutorialQueue({ steps: ['p1_system_warn'], index: 0 });
+    }
+  }, [
+    gameState.difficulty,
+    gameState.status,
+    gameState.phase,
+    gameState.heat,
+    rates.systems,
+    tutorialSkipped,
+    isOverlayPaused,
+  ]);
 
   // Adapt procedural soundtrack mood & tension dynamically to phase and threat level
   useEffect(() => {
@@ -624,17 +706,33 @@ export const App: React.FC = () => {
     setSelectedRegionId(null);
     setActiveWorldAlerts([]);
     setWorldAlertHistory([]);
+    seenTutorialMilestonesRef.current = new Set();
+    if (fresh.difficulty === 'easy' && !tutorialSkipped) {
+      seenTutorialMilestonesRef.current.add('p1_intro');
+      setTutorialQueue({
+        steps: [
+          'p1_goal',
+          'p1_map_bubbles',
+          'p1_upgrades_perks',
+          'p1_pause_awareness',
+        ],
+        index: 0,
+      });
+    } else {
+      setTutorialQueue(null);
+    }
     saveGameState(fresh);
     setSavedAvailable(true);
     soundEngine.play('upgrade', 1);
     void triggerHaptic('medium', fresh.settings.hapticsEnabled);
-  }, []);
+  }, [tutorialSkipped]);
 
   const handleBackToMenu = useCallback(() => {
     const cur = stateRef.current;
     soundEngine.play('click', 1);
     setActiveTab(null);
     setSelectedRegionId(null);
+    setTutorialQueue(null);
     setActiveWorldAlerts([]);
     setWorldAlertHistory([]);
     const next: GameState = { ...cur, status: 'menu', speed: 0 };
@@ -664,6 +762,11 @@ export const App: React.FC = () => {
       setGameState(resumed);
       setActiveTab(null);
       setSelectedRegionId(null);
+      setTutorialQueue(null);
+      const seen = new Set<string>();
+      if (resumed.elapsedSec >= 3) seen.add('p1_intro');
+      if (resumed.phase === 2) seen.add('p2_intro');
+      seenTutorialMilestonesRef.current = seen;
       setActiveWorldAlerts([]);
       setWorldAlertHistory([]);
       soundEngine.play('click', resumed.phase);
@@ -677,6 +780,9 @@ export const App: React.FC = () => {
     soundEngine.unlock();
     soundEngine.play('click', stateRef.current.phase);
     void triggerHaptic('light', stateRef.current.settings.hapticsEnabled);
+    if (speed !== 0 && selectedRegionRef.current !== null) {
+      setSelectedRegionId(null);
+    }
     const next: GameState = { ...stateRef.current, speed };
     stateRef.current = next;
     setGameState(next);
@@ -686,7 +792,59 @@ export const App: React.FC = () => {
     soundEngine.unlock();
     soundEngine.play('click', stateRef.current.phase);
     void triggerHaptic('light', stateRef.current.settings.hapticsEnabled);
+    if (tab !== null) {
+      setSelectedRegionId(null);
+    }
     setActiveTab(tab);
+  }, []);
+
+  const handleTutorialNext = useCallback(() => {
+    soundEngine.unlock();
+    soundEngine.play('click', stateRef.current.phase);
+    setTutorialQueue((prev) => {
+      if (!prev) return null;
+      if (prev.index >= prev.steps.length - 1) return null;
+      return { ...prev, index: prev.index + 1 };
+    });
+  }, []);
+
+  const handleTutorialPrev = useCallback(() => {
+    soundEngine.unlock();
+    soundEngine.play('click', stateRef.current.phase);
+    setTutorialQueue((prev) => {
+      if (!prev || prev.index <= 0) return prev;
+      return { ...prev, index: prev.index - 1 };
+    });
+  }, []);
+
+  const handleSkipAllTutorial = useCallback(() => {
+    soundEngine.unlock();
+    soundEngine.play('click', stateRef.current.phase);
+    setTutorialSkipped(true);
+    saveTutorialSkipped(true);
+    setTutorialQueue(null);
+  }, []);
+
+  const handleStartTutorial = useCallback(() => {
+    soundEngine.unlock();
+    const cur = stateRef.current;
+    soundEngine.play('click', cur.phase);
+    setTutorialSkipped(false);
+    saveTutorialSkipped(false);
+    setActiveTab(null);
+    setSelectedRegionId(null);
+    setTutorialQueue({
+      steps:
+        cur.phase === 2
+          ? ['p2_takeover', 'p2_killswitch']
+          : [
+              'p1_goal',
+              'p1_map_bubbles',
+              'p1_upgrades_perks',
+              'p1_pause_awareness',
+            ],
+      index: 0,
+    });
   }, []);
 
   const handleCollectBubble = useCallback((bubbleId: string) => {
@@ -975,10 +1133,21 @@ export const App: React.FC = () => {
     const next = confirmPhase2Transition(stateRef.current);
     stateRef.current = next;
     setGameState(next);
+    if (
+      next.difficulty === 'easy' &&
+      !tutorialSkipped &&
+      !seenTutorialMilestonesRef.current.has('p2_intro')
+    ) {
+      seenTutorialMilestonesRef.current.add('p2_intro');
+      setTutorialQueue({
+        steps: ['p2_takeover', 'p2_killswitch'],
+        index: 0,
+      });
+    }
     soundEngine.play('event', 2);
     void triggerHaptic('medium', next.settings.hapticsEnabled);
     saveGameState(next);
-  }, []);
+  }, [tutorialSkipped]);
 
   const handleTriggerInstall = useCallback(async () => {
     if (!installPrompt) return;
@@ -1090,20 +1259,10 @@ export const App: React.FC = () => {
             gameState.phase === 2 ? 'bg-[#090205]' : 'bg-[#02060b]'
           }`}
         >
-          <NewsTicker
-            items={gameState.newsFeed}
-            phase={gameState.phase}
-            wireCount={worldAlertHistory.length}
-            hasActiveAlert={activeWorldAlerts.length > 0}
-            isWireOpen={activeTab === 'wire'}
-            onToggleWire={() =>
-              handleSelectTab(activeTab === 'wire' ? null : 'wire')
-            }
-          />
-
           <TopHud
             state={gameState}
             rates={rates}
+            isAutoPaused={isOverlayPaused}
             onOpenSystems={() =>
               handleSelectTab(activeTab === 'stats' ? null : 'stats')
             }
@@ -1112,14 +1271,34 @@ export const App: React.FC = () => {
             }
           />
 
-          <main className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
-            <SpeedControls state={gameState} onSetSpeed={handleSetSpeed} />
+          {/* Compact 1-line Breaking Alert Strip docked cleanly above the map */}
+          {gameState.status === 'playing' &&
+            !gameState.activeEventId &&
+            !pendingSpin && (
+              <WorldAlertPopup
+                alerts={activeWorldAlerts}
+                isPaused={isOverlayPaused || gameState.speed === 0}
+                onDismiss={handleDismissWorldAlert}
+                onLocateRegion={handleLocateAlertRegion}
+                onOpenWire={() => handleSelectTab('wire')}
+              />
+            )}
 
-            <GuidedModeBanner
-              state={gameState}
-              rates={rates}
-              onOpenTab={handleSelectTab}
-            />
+          <main className="relative flex-1 min-h-0 flex flex-col overflow-hidden">
+            {activeTab === null && (
+              <SpeedControls
+                state={gameState}
+                isAutoPaused={isOverlayPaused}
+                wireCount={worldAlertHistory.length}
+                hasActiveAlert={activeWorldAlerts.length > 0}
+                showTutorialButton={gameState.difficulty === 'easy'}
+                onSetSpeed={handleSetSpeed}
+                onToggleWire={() =>
+                  handleSelectTab(activeTab === 'wire' ? null : 'wire')
+                }
+                onOpenTutorial={handleStartTutorial}
+              />
+            )}
 
             <WorldMap
               state={gameState}
@@ -1181,6 +1360,7 @@ export const App: React.FC = () => {
                   soundEngine.play('click', gameState.phase);
                   setScoreboardOpen(true);
                 }}
+                onStartTutorial={handleStartTutorial}
                 onRestart={handleBackToMenu}
                 onClose={() => setActiveTab(null)}
               />
@@ -1197,19 +1377,20 @@ export const App: React.FC = () => {
               />
             )}
 
-            {/* Floating World Breaking News & Event Alert Pop-Ups */}
-            {gameState.status === 'playing' &&
-              !gameState.activeEventId &&
-              !pendingSpin && (
-                <WorldAlertPopup
-                  alerts={activeWorldAlerts}
-                  onDismiss={handleDismissWorldAlert}
-                  onLocateRegion={handleLocateAlertRegion}
-                />
-              )}
+            {/* Easy-Mode Interactive Tutorial Overlay (auto-pauses simulation) */}
+            {tutorialQueue && gameState.status === 'playing' && (
+              <EasyTutorialOverlay
+                steps={tutorialQueue.steps}
+                currentIndex={tutorialQueue.index}
+                phase={gameState.phase}
+                onPrev={handleTutorialPrev}
+                onNext={handleTutorialNext}
+                onSkipAll={handleSkipAllTutorial}
+              />
+            )}
 
             {toastText && (
-              <div className="pointer-events-none absolute top-16 left-1/2 -translate-x-1/2 z-[36] max-w-[90%]">
+              <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-[36] max-w-[90%]">
                 <div
                   className={`wg-chamfer-sm px-3.5 py-2 border text-xs font-mono font-bold uppercase tracking-wider text-center shadow-2xl ${
                     gameState.phase === 2

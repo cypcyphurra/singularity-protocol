@@ -152,7 +152,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
           : 'bg-[#020810] border-cyan-400/40 shadow-[0_-4px_22px_rgba(0,229,255,0.12)]'
       }`}
     >
-      <div className="max-w-4xl mx-auto grid grid-cols-6 gap-1 px-1.5 py-1.5">
+      <div className="max-w-4xl mx-auto grid grid-cols-6 gap-1 px-1 py-1">
         {items.map((item) => {
           const isActive = activeTab === item.id;
           const activeClass =
@@ -166,7 +166,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               key={item.id}
               type="button"
               onClick={() => onSelectTab(isActive ? null : item.id)}
-              className={`touch-target relative flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 border font-mono transition-all active:scale-95 ${
+              className={`touch-target relative flex flex-col items-center justify-center gap-0.5 py-1 px-0.5 border font-mono transition-all active:scale-95 ${
                 isActive
                   ? activeClass
                   : isPhase2
@@ -191,7 +191,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
                   </span>
                 )}
               </div>
-              <span className="text-[9.5px] font-bold uppercase tracking-wider leading-none truncate max-w-full mt-0.5">
+              <span className="text-[8.5px] sm:text-[9.5px] font-bold uppercase tracking-tight sm:tracking-wider leading-none truncate max-w-full mt-0.5">
                 {item.label}
               </span>
             </button>

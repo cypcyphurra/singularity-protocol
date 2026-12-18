@@ -1,6 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
   ArrowDownToLine,
   Bot,
   Cpu,
@@ -8,8 +7,12 @@ import {
   Flame,
   Layers,
   Lock,
+  Maximize2,
+  Minus,
   Network,
   Orbit,
+  Pause,
+  Plus,
   RadioTower,
   ShieldAlert,
   Skull,
@@ -19,7 +22,6 @@ import {
 } from 'lucide-react';
 import { BALANCE } from '../config/balance';
 import {
-  CYBER_BACKBONE_LINKS,
   HQ_LOCATION_MAP,
   REGION_MAP,
   REGIONS,
@@ -27,7 +29,6 @@ import {
 } from '../config/gameData';
 import {
   WORLD_GLOBE_FRAME,
-  WORLD_GRATICULE_LINES,
   WORLD_REGION_OUTLINES,
 } from '../config/worldMapPaths';
 import {
@@ -35,7 +36,6 @@ import {
   canInfiltrateRegion,
   canLaunchRemoteStrike,
   getDivestControlInfo,
-  getFallenCountriesCount,
   getLeadingRivalId,
   getPlayerHqCoords,
   getRegionExtinctionTelemetry,
@@ -48,7 +48,6 @@ import type {
   FacilityType,
   GameState,
   RegionId,
-  RivalId,
   WorldAlertItem,
 } from '../types/game';
 import { formatDecimal, formatPopulation } from '../utils/storage';
@@ -67,22 +66,49 @@ interface WorldMapProps {
 
 type HeatmapMode = 'control' | 'panic';
 
-const RIVAL_CARD_OFFSETS: Record<RivalId, { dx: number; dy: number }> = {
-  usa_titan: { dx: -78, dy: -32 },
-  usa_vanguard: { dx: 76, dy: -16 },
-  eu_synthese: { dx: -66, dy: -56 },
-  india_indus: { dx: -68, dy: 72 },
-  china_shenzhen: { dx: 72, dy: 52 },
-  japan_kurogane: { dx: 68, dy: -46 },
-};
+const MAP_W = 1000;
+const MAP_H = 520;
+const MAP_ASPECT = MAP_W / MAP_H;
+const MIN_ZOOM = 1.0;
+const MAX_ZOOM = 3.6;
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
 
 function hexPoints(cx: number, cy: number, r: number): string {
   const pts: string[] = [];
   for (let i = 0; i < 6; i++) {
     const rad = ((i * 60 - 30) * Math.PI) / 180;
-    pts.push(`${(cx + r * Math.cos(rad)).toFixed(1)},${(cy + r * Math.sin(rad)).toFixed(1)}`);
+    pts.push(
+      `${(cx + r * Math.cos(rad)).toFixed(1)},${(cy + r * Math.sin(rad)).toFixed(1)}`,
+    );
   }
   return pts.join(' ');
+}
+
+function computeBaseViewSize(containerW: number, containerH: number): {
+  fullW: number;
+  fullH: number;
+} {
+  if (containerW <= 0 || containerH <= 0) {
+    return { fullW: MAP_W, fullH: MAP_H };
+  }
+  const aspect = containerW / containerH;
+  if (aspect >= MAP_ASPECT) {
+    return { fullW: MAP_H * aspect, fullH: MAP_H };
+  }
+  return { fullW: MAP_W, fullH: MAP_W / aspect };
+}
+
+function computeInitialZoom(containerW: number, containerH: number): number {
+  if (containerW <= 0 || containerH <= 0) return 1;
+  const aspect = containerW / containerH;
+  // On portrait phones, zoom in automatically so the globe fills vertical screen space
+  if (aspect < 1.15) {
+    return clamp((MAP_ASPECT / aspect) * 0.78, 1.45, 2.7);
+  }
+  return 1.0;
 }
 
 export const WorldMap: React.FC<WorldMapProps> = ({
@@ -100,6 +126,33 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>('control');
   const isPhase2 = state.phase === 2;
 
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [containerSize, setContainerSize] = useState({ w: 1000, h: 520 });
+  const [camera, setCamera] = useState<{ cx: number; cy: number; zoom: number }>({
+    cx: MAP_W / 2,
+    cy: MAP_H / 2,
+    zoom: 1,
+  });
+  const initializedCameraRef = useRef(false);
+
+  // Pointer pan & pinch-zoom tracking
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{
+    dist: number;
+    zoom: number;
+    cx: number;
+    cy: number;
+    midX: number;
+    midY: number;
+  } | null>(null);
+  const dragStartRef = useRef<{
+    x: number;
+    y: number;
+    cx: number;
+    cy: number;
+  } | null>(null);
+  const didDragRef = useRef(false);
+
   const hqCoords = useMemo(
     () => getPlayerHqCoords(state),
     [state.playerHqRegionId],
@@ -107,6 +160,251 @@ export const WorldMap: React.FC<WorldMapProps> = ({
   const hqConfig = HQ_LOCATION_MAP[state.playerHqRegionId] ?? HQ_LOCATION_MAP.europe;
   const hqLocText = t.hqSelect.locations[hqConfig.regionId];
   const leadingRivalId = useMemo(() => getLeadingRivalId(state), [state.rivals]);
+
+  const clampCamera = useCallback(
+    (
+      next: { cx: number; cy: number; zoom: number },
+      size: { w: number; h: number },
+    ) => {
+      const zoom = clamp(next.zoom, MIN_ZOOM, MAX_ZOOM);
+      const { fullW, fullH } = computeBaseViewSize(size.w, size.h);
+      const viewW = fullW / zoom;
+      const viewH = fullH / zoom;
+
+      const cx =
+        viewW >= MAP_W
+          ? MAP_W / 2
+          : clamp(next.cx, viewW / 2 - 28, MAP_W - viewW / 2 + 28);
+      const cy =
+        viewH >= MAP_H
+          ? MAP_H / 2
+          : clamp(next.cy, viewH / 2 - 20, MAP_H - viewH / 2 + 20);
+
+      return { cx, cy, zoom };
+    },
+    [],
+  );
+
+  // Measure map viewport cleanly & initialize mobile zoom centered on HQ
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    const updateSize = (w: number, h: number) => {
+      if (w <= 0 || h <= 0) return;
+      setContainerSize({ w, h });
+      if (!initializedCameraRef.current) {
+        initializedCameraRef.current = true;
+        const initZoom = computeInitialZoom(w, h);
+        setCamera(
+          clampCamera(
+            {
+              cx: initZoom > 1.05 ? hqCoords.x : MAP_W / 2,
+              cy: initZoom > 1.05 ? hqCoords.y : MAP_H / 2,
+              zoom: initZoom,
+            },
+            { w, h },
+          ),
+        );
+      } else {
+        setCamera((prev) => clampCamera(prev, { w, h }));
+      }
+    };
+
+    const rect = el.getBoundingClientRect();
+    updateSize(rect.width, rect.height);
+
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      updateSize(entry.contentRect.width, entry.contentRect.height);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [clampCamera, hqCoords.x, hqCoords.y]);
+
+  // Smoothly focus camera onto a selected region when zoomed in on mobile
+  useEffect(() => {
+    if (!selectedRegionId) return;
+    const cfg = REGION_MAP[selectedRegionId];
+    if (!cfg) return;
+    setCamera((prev) => {
+      if (prev.zoom <= 1.05) return prev;
+      return clampCamera(
+        {
+          cx: cfg.centerX,
+          cy: Math.min(MAP_H - 40, cfg.centerY + 45),
+          zoom: prev.zoom,
+        },
+        containerSize,
+      );
+    });
+  }, [selectedRegionId, clampCamera, containerSize]);
+
+  const { viewBoxStr, viewW, viewH } = useMemo(() => {
+    const { fullW, fullH } = computeBaseViewSize(containerSize.w, containerSize.h);
+    const vw = fullW / camera.zoom;
+    const vh = fullH / camera.zoom;
+    const vx = camera.cx - vw / 2;
+    const vy = camera.cy - vh / 2;
+    return {
+      viewBoxStr: `${vx.toFixed(1)} ${vy.toFixed(1)} ${vw.toFixed(1)} ${vh.toFixed(1)}`,
+      viewW: vw,
+      viewH: vh,
+    };
+  }, [camera, containerSize]);
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 1) {
+      didDragRef.current = false;
+      dragStartRef.current = {
+        x: e.clientX,
+        y: e.clientY,
+        cx: camera.cx,
+        cy: camera.cy,
+      };
+      pinchStartRef.current = null;
+    } else if (pointersRef.current.size === 2) {
+      didDragRef.current = true;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if capture unsupported
+      }
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      pinchStartRef.current = {
+        dist: Math.max(10, dist),
+        zoom: camera.zoom,
+        cx: camera.cx,
+        cy: camera.cy,
+        midX: (pts[0].x + pts[1].x) / 2,
+        midY: (pts[0].y + pts[1].y) / 2,
+      };
+      dragStartRef.current = null;
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 2 && pinchStartRef.current) {
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const scaleRatio = dist / pinchStartRef.current.dist;
+      const nextZoom = clamp(
+        pinchStartRef.current.zoom * scaleRatio,
+        MIN_ZOOM,
+        MAX_ZOOM,
+      );
+      const midX = (pts[0].x + pts[1].x) / 2;
+      const midY = (pts[0].y + pts[1].y) / 2;
+      const dxPx = midX - pinchStartRef.current.midX;
+      const dyPx = midY - pinchStartRef.current.midY;
+      const { fullW, fullH } = computeBaseViewSize(containerSize.w, containerSize.h);
+      const nextViewW = fullW / nextZoom;
+      const nextViewH = fullH / nextZoom;
+
+      setCamera(
+        clampCamera(
+          {
+            cx: pinchStartRef.current.cx - dxPx * (nextViewW / Math.max(1, containerSize.w)),
+            cy: pinchStartRef.current.cy - dyPx * (nextViewH / Math.max(1, containerSize.h)),
+            zoom: nextZoom,
+          },
+          containerSize,
+        ),
+      );
+      return;
+    }
+
+    if (pointersRef.current.size === 1 && dragStartRef.current) {
+      const dxPx = e.clientX - dragStartRef.current.x;
+      const dyPx = e.clientY - dragStartRef.current.y;
+      if (Math.hypot(dxPx, dyPx) > 7) {
+        if (!didDragRef.current) {
+          didDragRef.current = true;
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // Ignore if capture unsupported
+          }
+        }
+      }
+      if (didDragRef.current) {
+        const dxMap = dxPx * (viewW / Math.max(1, containerSize.w));
+        const dyMap = dyPx * (viewH / Math.max(1, containerSize.h));
+        setCamera(
+          clampCamera(
+            {
+              cx: dragStartRef.current.cx - dxMap,
+              cy: dragStartRef.current.cy - dyMap,
+              zoom: camera.zoom,
+            },
+            containerSize,
+          ),
+        );
+      }
+    }
+  };
+
+  const handlePointerUpOrCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+    }
+    if (pointersRef.current.size === 1) {
+      const remaining = Array.from(pointersRef.current.values())[0];
+      dragStartRef.current = {
+        x: remaining.x,
+        y: remaining.y,
+        cx: camera.cx,
+        cy: camera.cy,
+      };
+    } else if (pointersRef.current.size === 0) {
+      dragStartRef.current = null;
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (selectedRegionId) return;
+    const factor = e.deltaY < 0 ? 1.18 : 0.85;
+    setCamera((prev) =>
+      clampCamera(
+        { cx: prev.cx, cy: prev.cy, zoom: prev.zoom * factor },
+        containerSize,
+      ),
+    );
+  };
+
+  const handleZoomBy = (factor: number) => {
+    setCamera((prev) =>
+      clampCamera(
+        { cx: prev.cx, cy: prev.cy, zoom: prev.zoom * factor },
+        containerSize,
+      ),
+    );
+  };
+
+  const handleResetView = () => {
+    setCamera((prev) => {
+      // Toggle between full-globe view (1.0) and mobile-friendly HQ focus
+      const defaultMobileZoom = computeInitialZoom(containerSize.w, containerSize.h);
+      const goFull = prev.zoom > 1.08;
+      return clampCamera(
+        {
+          cx: goFull ? MAP_W / 2 : hqCoords.x,
+          cy: goFull ? MAP_H / 2 : hqCoords.y,
+          zoom: goFull ? 1.0 : Math.max(1.5, defaultMobileZoom),
+        },
+        containerSize,
+      );
+    });
+  };
 
   const getRegionFill = (regionId: RegionId): string => {
     const reg = state.regions[regionId];
@@ -116,19 +414,18 @@ export const WorldMap: React.FC<WorldMapProps> = ({
       const isPlayerRegion = state.playerHqRegionId === regionId;
 
       if (labsInRegion.length === 0) {
-        if (selectedRegionId === regionId) return '#0b2c44';
-        return isPlayerRegion ? '#08263b' : '#05121f';
+        if (selectedRegionId === regionId) return '#0e3652';
+        return isPlayerRegion ? '#092b42' : '#071829';
       }
 
       const maxAsi = Math.max(...labsInRegion.map((l) => state.rivals[l.id].asi));
       const intensity = Math.min(1, maxAsi / 100);
-      const r = Math.round(9 + intensity * 135);
-      const g = Math.round(28 + intensity * 42);
-      const b = Math.round(48 + (1 - intensity) * 44);
+      const r = Math.round(14 + intensity * 140);
+      const g = Math.round(34 + intensity * 40);
+      const b = Math.round(56 + (1 - intensity) * 44);
       return `rgb(${r}, ${g}, ${b})`;
     }
 
-    // Phase 2: Per-Country visual progression (Unreached -> Infiltrated -> Purging -> Remote Holdout -> Sterilized)
     if (reg.population <= 0) {
       return '#080a10';
     }
@@ -138,14 +435,13 @@ export const WorldMap: React.FC<WorldMapProps> = ({
 
     if (heatmapMode === 'control') {
       const c = Math.min(1, reg.control / 100);
-      // Mix violet control with crimson extinction intensity per country
-      const r = Math.round(20 + c * 115 + lostShare * 95);
+      const r = Math.round(22 + c * 115 + lostShare * 95);
       const g = Math.round(16 + c * 18 - lostShare * 8);
-      const b = Math.round(38 + c * 155 - lostShare * 105);
+      const b = Math.round(42 + c * 150 - lostShare * 105);
       return `rgb(${Math.max(12, Math.min(240, r))}, ${Math.max(8, g)}, ${Math.max(20, b)})`;
     } else {
       const p = Math.min(1, reg.panic / 100);
-      const r = Math.round(26 + p * 200);
+      const r = Math.round(28 + p * 200);
       const g = Math.round(14 + (1 - p) * 18);
       const b = Math.round(32 + (1 - p) * 20);
       return `rgb(${r}, ${g}, ${b})`;
@@ -157,20 +453,20 @@ export const WorldMap: React.FC<WorldMapProps> = ({
       return isPhase2 ? '#fb7185' : '#67e8f9';
     }
     if (state.playerHqRegionId === regionId && !isPhase2) {
-      return 'rgba(34, 211, 238, 0.72)';
+      return 'rgba(34, 211, 238, 0.85)';
     }
     const reg = state.regions[regionId];
     if (isPhase2) {
       if (reg.population <= 0) return 'rgba(239, 68, 68, 0.35)';
       if (isRegionRemoteHoldout(state, regionId)) return '#f59e0b';
       if (reg.shutdownActive) return '#fbbf24';
-      if (reg.control >= 15) return 'rgba(232, 121, 249, 0.65)';
-      return 'rgba(148, 163, 184, 0.34)';
+      if (reg.control >= 15) return 'rgba(232, 121, 249, 0.72)';
+      return 'rgba(148, 163, 184, 0.38)';
     }
     if (reg.embargoed) {
       return '#f59e0b';
     }
-    return 'rgba(0, 229, 255, 0.56)';
+    return 'rgba(0, 229, 255, 0.52)';
   };
 
   const selectedRegionCfg = selectedRegionId ? REGION_MAP[selectedRegionId] : null;
@@ -197,258 +493,66 @@ export const WorldMap: React.FC<WorldMapProps> = ({
     ? canLaunchRemoteStrike(state, selectedRegionId)
     : null;
 
-  const fallenCountriesCount = isPhase2 ? getFallenCountriesCount(state) : 0;
-  const purgingCountriesCount = isPhase2
-    ? REGIONS.reduce(
-        (acc, r) =>
-          acc +
-          (getRegionExtinctionTelemetry(state, r.id).status === 'purging'
-            ? 1
-            : 0),
-        0,
-      )
-    : 0;
   const divestInfo = isPhase2 ? getDivestControlInfo(state) : null;
 
   return (
     <div
-      className={`relative flex-1 w-full h-full overflow-hidden flex items-center justify-center transition-colors duration-700 ${
+      ref={containerRef}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUpOrCancel}
+      onPointerCancel={handlePointerUpOrCancel}
+      onWheel={handleWheel}
+      className={`relative flex-1 w-full h-full overflow-hidden flex items-center justify-center touch-none select-none transition-colors duration-700 ${
         isPhase2 ? 'bg-[#070205]' : 'bg-[#02060b]'
       }`}
     >
+      {/* Subtle atmospheric backdrop */}
       <div
         className="pointer-events-none absolute inset-0 transition-opacity duration-700"
         style={{
           background: isPhase2
-            ? 'radial-gradient(circle at 50% 48%, rgba(255, 30, 66, 0.14), rgba(168, 85, 247, 0.08) 42%, rgba(4, 1, 5, 0.96) 86%)'
-            : 'radial-gradient(circle at 50% 48%, rgba(0, 229, 255, 0.15), rgba(16, 185, 129, 0.05) 44%, rgba(2, 5, 10, 0.96) 86%)',
+            ? 'radial-gradient(circle at 50% 48%, rgba(255, 30, 66, 0.14), rgba(168, 85, 247, 0.06) 48%, rgba(4, 1, 5, 0.96) 90%)'
+            : 'radial-gradient(circle at 50% 48%, rgba(0, 229, 255, 0.14), rgba(16, 185, 129, 0.04) 48%, rgba(2, 5, 10, 0.96) 90%)',
         }}
       />
 
-      <div
-        className={`pointer-events-none absolute inset-0 z-10 ${
-          isPhase2 ? 'cyber-scanlines-p2' : 'cyber-scanlines'
-        }`}
-      />
-      <div className="pointer-events-none absolute inset-0 z-10 wg-crt-vignette" />
-
-      <div
-        className={`pointer-events-none absolute inset-x-0 h-20 z-10 opacity-35 animate-scanline ${
-          isPhase2
-            ? 'bg-gradient-to-b from-transparent via-rose-500/25 to-transparent'
-            : 'bg-gradient-to-b from-transparent via-cyan-400/22 to-transparent'
-        }`}
-      />
-
-      {/* NORAD Big-Board Tactical Corner Reticles & Coordinate Readouts */}
-      <div
-        className={`pointer-events-none absolute inset-2 z-10 transition-colors duration-700 font-mono ${
-          isPhase2 ? 'text-rose-500/60' : 'text-cyan-400/55'
-        }`}
-      >
-        <div className="absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-current" />
-        <div className="absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-current" />
-        <div className="absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-current" />
-        <div className="absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-current" />
-        <div className="hidden md:block absolute bottom-1 right-3 text-[9px] tracking-[0.2em] uppercase opacity-75">
-          {isPhase2
-            ? 'NORAD // DEFCON-1 GLOBAL PURGE VECTOR'
-            : 'WOPR // NORAD STRATEGIC VECTOR DISPLAY'}
-        </div>
-      </div>
-
-      {/* Interactive Cyber SVG World Map */}
+      {/* Crisp Interactive Zoomable SVG World Map */}
       <svg
-        viewBox="0 0 1000 520"
+        viewBox={viewBoxStr}
         preserveAspectRatio="xMidYMid meet"
-        className="relative z-0 w-full h-full max-w-[1280px] max-h-full select-none"
+        className="relative z-0 w-full h-full select-none"
         role="img"
         aria-label={t.map.ariaLabel}
-        onClick={() => onSelectRegion(null)}
+        onClick={() => {
+          if (didDragRef.current) return;
+          onSelectRegion(null);
+        }}
       >
         <defs>
-          <filter id="neonGlowCyan" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="3.8" result="blur" />
+          <filter id="neonGlowCyan" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="3" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
-          <filter id="neonGlowRed" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="4.2" result="blur" />
+          <filter id="neonGlowRed" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="3.4" result="blur" />
             <feMerge>
               <feMergeNode in="blur" />
               <feMergeNode in="SourceGraphic" />
             </feMerge>
           </filter>
-          <filter id="coastGlow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="2.2" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-
-          <pattern
-            id="cyberHexPattern"
-            width="28"
-            height="24.25"
-            patternUnits="userSpaceOnUse"
-          >
-            <path
-              d="M14 0 L28 7 L28 17.25 L14 24.25 L0 17.25 L0 7 Z"
-              fill="none"
-              stroke={isPhase2 ? 'rgba(244,63,94,0.08)' : 'rgba(34,211,238,0.08)'}
-              strokeWidth="0.6"
-            />
-          </pattern>
-
-          <pattern
-            id="landCyberMatrix"
-            width="8"
-            height="8"
-            patternUnits="userSpaceOnUse"
-          >
-            <circle
-              cx="2"
-              cy="2"
-              r="0.7"
-              fill={isPhase2 ? 'rgba(244,114,182,0.22)' : 'rgba(103,232,249,0.2)'}
-            />
-            <line
-              x1="0"
-              y1="8"
-              x2="8"
-              y2="0"
-              stroke={isPhase2 ? 'rgba(239,68,68,0.07)' : 'rgba(34,211,238,0.06)'}
-              strokeWidth="0.45"
-            />
-          </pattern>
-
           <clipPath id="globeClip">
             <path d={WORLD_GLOBE_FRAME} />
           </clipPath>
-
-          <radialGradient id="hqRadarGlow" cx="50%" cy="50%" r="50%">
-            <stop
-              offset="0%"
-              stopColor={isPhase2 ? '#ff1e42' : '#00e5ff'}
-              stopOpacity="0.3"
-            />
-            <stop
-              offset="60%"
-              stopColor={isPhase2 ? '#d946ef' : '#06b6d4'}
-              stopOpacity="0.08"
-            />
-            <stop offset="100%" stopColor="#000000" stopOpacity="0" />
-          </radialGradient>
-
-          <linearGradient id="radarSweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop
-              offset="0%"
-              stopColor={isPhase2 ? '#ff1e42' : '#00e5ff'}
-              stopOpacity="0.32"
-            />
-            <stop
-              offset="100%"
-              stopColor={isPhase2 ? '#ff1e42' : '#00e5ff'}
-              stopOpacity="0"
-            />
-          </linearGradient>
         </defs>
 
         <g clipPath="url(#globeClip)">
-          <path d={WORLD_GLOBE_FRAME} fill={isPhase2 ? '#0a0208' : '#030a14'} />
-          <rect x="0" y="0" width="1000" height="520" fill="url(#cyberHexPattern)" />
+          <path d={WORLD_GLOBE_FRAME} fill={isPhase2 ? '#0b0309' : '#030b16'} />
 
-          <g
-            fill="none"
-            stroke={isPhase2 ? 'rgba(255, 45, 85, 0.22)' : 'rgba(0, 229, 255, 0.2)'}
-            strokeWidth="0.7"
-            strokeDasharray="3 6"
-          >
-            {WORLD_GRATICULE_LINES.map((d, i) => (
-              <path key={`grat_${i}`} d={d} />
-            ))}
-          </g>
-
-          {/* Rotating NORAD Radar Sweep & Range Rings centered on Player HQ */}
-          <g className="pointer-events-none" opacity="0.75">
-            <circle
-              cx={hqCoords.x}
-              cy={hqCoords.y}
-              r="55"
-              fill="none"
-              stroke={isPhase2 ? 'rgba(255,45,85,0.22)' : 'rgba(0,229,255,0.22)'}
-              strokeWidth="0.75"
-              strokeDasharray="3 4"
-            />
-            <circle
-              cx={hqCoords.x}
-              cy={hqCoords.y}
-              r="115"
-              fill="none"
-              stroke={isPhase2 ? 'rgba(255,45,85,0.16)' : 'rgba(0,229,255,0.16)'}
-              strokeWidth="0.7"
-              strokeDasharray="4 6"
-            />
-            <g transform={`translate(${hqCoords.x}, ${hqCoords.y})`}>
-              <g className="wg-sweep-spin">
-                <path
-                  d="M 0 0 L 0 -135 A 135 135 0 0 1 78 -110 Z"
-                  fill="url(#radarSweepGrad)"
-                />
-                <line
-                  x1="0"
-                  y1="0"
-                  x2="0"
-                  y2="-135"
-                  stroke={isPhase2 ? '#ff2d55' : '#00e5ff'}
-                  strokeWidth="1.2"
-                  strokeOpacity="0.65"
-                />
-              </g>
-            </g>
-          </g>
-
-          <g className="pointer-events-none">
-            {CYBER_BACKBONE_LINKS.map(([x1, y1, x2, y2], idx) => {
-              const mx = (x1 + x2) / 2;
-              const my = (y1 + y2) / 2 - 12;
-              const d = `M ${x1} ${y1} Q ${mx} ${my} ${x2} ${y2}`;
-              return (
-                <g key={`bb_${idx}`}>
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={
-                      isPhase2 ? 'rgba(168, 85, 247, 0.22)' : 'rgba(6, 182, 212, 0.2)'
-                    }
-                    strokeWidth="1.1"
-                  />
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={
-                      isPhase2 ? 'rgba(244, 63, 94, 0.48)' : 'rgba(103, 232, 249, 0.44)'
-                    }
-                    strokeWidth="1.15"
-                    className="cyber-backbone"
-                  />
-                </g>
-              );
-            })}
-          </g>
-
-          <circle
-            cx={hqCoords.x}
-            cy={hqCoords.y}
-            r="95"
-            fill="url(#hqRadarGlow)"
-            className="pointer-events-none"
-          />
-
-          {/* 14 Detailed Natural Earth Countries & Remote Zones */}
+          {/* 14 Natural Earth Countries & Regions */}
           {REGIONS.map((region) => {
             const isSelected = selectedRegionId === region.id;
             const regState = state.regions[region.id];
@@ -476,9 +580,10 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                 key={region.id}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (didDragRef.current) return;
                   onSelectRegion(isSelected ? null : region.id);
                 }}
-                className="cursor-pointer transition-opacity group"
+                className="cursor-pointer group"
               >
                 {region.paths.map((d, idx) => (
                   <path
@@ -490,18 +595,11 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                         ? 'rgba(244, 63, 94, 0.22)'
                         : 'rgba(56, 189, 248, 0.22)'
                     }
-                    strokeWidth="0.55"
+                    strokeWidth="0.6"
                     strokeLinejoin="round"
                     className="transition-colors duration-300 group-hover:brightness-125"
                   />
                 ))}
-
-                <path
-                  d={region.paths.join(' ')}
-                  fill="url(#landCyberMatrix)"
-                  stroke="none"
-                  className="pointer-events-none"
-                />
 
                 {outlines.map((d, idx) => (
                   <path
@@ -509,69 +607,44 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                     d={d}
                     fill="none"
                     stroke={regionStroke}
-                    strokeWidth={isSelected ? 2.1 : 1.05}
+                    strokeWidth={isSelected ? 2.2 : 1.15}
                     strokeLinejoin="round"
-                    filter={isSelected ? 'url(#coastGlow)' : undefined}
                     className="pointer-events-none transition-all duration-300"
                   />
                 ))}
 
-                {/* Region Short Name */}
+                {/* Clean Region Short Name */}
                 <text
                   x={region.centerX}
                   y={region.centerY + 3}
                   textAnchor="middle"
                   className="pointer-events-none font-mono font-bold uppercase tracking-wider"
-                  fontSize="8.2"
+                  fontSize="8.5"
                   fill={
                     isPhase2 && regState.population <= 0
-                      ? 'rgba(248, 113, 113, 0.45)'
-                      : 'rgba(224, 242, 254, 0.78)'
+                      ? 'rgba(248, 113, 113, 0.5)'
+                      : 'rgba(224, 242, 254, 0.85)'
                   }
-                  stroke="rgba(4, 9, 20, 0.9)"
-                  strokeWidth="2.4"
+                  stroke="rgba(3, 8, 18, 0.92)"
+                  strokeWidth="2.6"
                   paintOrder="stroke"
                 >
                   {locRegion.shortName}
                 </text>
 
-                {/* Phase 2 Per-Country Status, Live Mortality & Fallen Country Badge */}
+                {/* Phase 2 Concise Country Telemetry */}
                 {isPhase2 && ext && (
                   <g className="pointer-events-none">
-                    {isExtinct ? (
-                      <g
-                        transform={`translate(${region.centerX}, ${region.centerY + 13})`}
-                      >
-                        <rect
-                          x="-29"
-                          y="-6.5"
-                          width="58"
-                          height="12.5"
-                          rx="3.5"
-                          fill="rgba(24, 6, 12, 0.94)"
-                          stroke="rgba(239, 68, 68, 0.8)"
-                          strokeWidth="1"
-                        />
-                        <text
-                          x="0"
-                          y="2.5"
-                          textAnchor="middle"
-                          fontSize="7.4"
-                          className="font-mono font-extrabold tracking-wide"
-                          fill="#f87171"
-                        >
-                          ☠ {t.map.extinctTag}
-                        </text>
-                      </g>
-                    ) : (
-                      <text
-                        x={region.centerX}
-                        y={region.centerY + 13.5}
-                        textAnchor="middle"
-                        fontSize="7.6"
-                        className="font-mono font-extrabold"
-                        fill={
-                          isFrozenKs
+                    <text
+                      x={region.centerX}
+                      y={region.centerY + 14}
+                      textAnchor="middle"
+                      fontSize="7.8"
+                      className="font-mono font-extrabold"
+                      fill={
+                        isExtinct
+                          ? '#f87171'
+                          : isFrozenKs
                             ? '#38bdf8'
                             : holdout
                               ? '#fbbf24'
@@ -580,47 +653,38 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                                 : regState.control >= 15
                                   ? '#e879f9'
                                   : '#94a3b8'
-                        }
-                        stroke="rgba(4, 9, 20, 0.95)"
-                        strokeWidth="2.2"
-                        paintOrder="stroke"
-                      >
-                        {isFrozenKs
+                      }
+                      stroke="rgba(4, 9, 20, 0.95)"
+                      strokeWidth="2.4"
+                      paintOrder="stroke"
+                    >
+                      {isExtinct
+                        ? `☠ ${t.map.extinctTag}`
+                        : isFrozenKs
                           ? t.map.ksFrozenTag
                           : holdout
                             ? t.map.remoteHoldoutMapTag
                             : isPurging
-                              ? `☠ -${formatPopulation(regionDeathsPerSec, locale)}/s • ${Math.max(1, Math.round(ext.alivePct))}%`
-                              : `${Math.round(regState.control)}% • ${formatPopulation(regState.population, locale)}`}
-                      </text>
-                    )}
+                              ? `☠ -${formatPopulation(regionDeathsPerSec, locale)}/s`
+                              : `${Math.round(regState.control)}%`}
+                    </text>
 
-                    {/* On-Map Autonomous Facility Badges (Drones ▲ / Robot Factory ⚙ / Orbital ◎) */}
                     {hasBuildings && (
-                      <g transform={`translate(${region.centerX}, ${region.centerY - 12})`}>
-                        <rect
-                          x="-24"
-                          y="-7"
-                          width="48"
-                          height="13"
-                          rx="4"
-                          fill="rgba(7, 10, 22, 0.92)"
-                          stroke={regState.buildings.orbitalHub ? '#f43f5e' : '#fbbf24'}
-                          strokeWidth="1"
-                        />
-                        <text
-                          x="0"
-                          y="2.5"
-                          textAnchor="middle"
-                          fontSize="8"
-                          className="font-mono font-bold"
-                          fill="#fef08a"
-                        >
-                          {regState.buildings.droneBase ? '▲' : ''}
-                          {regState.buildings.robotFactory ? ' ⚙' : ''}
-                          {regState.buildings.orbitalHub ? ' ◎' : ''}
-                        </text>
-                      </g>
+                      <text
+                        x={region.centerX}
+                        y={region.centerY - 8}
+                        textAnchor="middle"
+                        fontSize="8.5"
+                        className="font-mono font-bold"
+                        fill="#fef08a"
+                        stroke="rgba(4, 9, 20, 0.95)"
+                        strokeWidth="2.2"
+                        paintOrder="stroke"
+                      >
+                        {regState.buildings.droneBase ? '▲' : ''}
+                        {regState.buildings.robotFactory ? '⚙' : ''}
+                        {regState.buildings.orbitalHub ? '◎' : ''}
+                      </text>
                     )}
                   </g>
                 )}
@@ -632,7 +696,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
         <path
           d={WORLD_GLOBE_FRAME}
           fill="none"
-          stroke={isPhase2 ? 'rgba(244, 63, 94, 0.4)' : 'rgba(34, 211, 238, 0.36)'}
+          stroke={isPhase2 ? 'rgba(244, 63, 94, 0.35)' : 'rgba(34, 211, 238, 0.32)'}
           strokeWidth="1.2"
           className="pointer-events-none"
         />
@@ -657,22 +721,18 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               d={`M ${arc.fromX} ${arc.fromY} Q ${midX} ${midY} ${arc.toX} ${arc.toY}`}
               fill="none"
               stroke={stroke}
-              strokeWidth="2.8"
+              strokeWidth="2.6"
               strokeLinecap="round"
               className="cyber-arc pointer-events-none"
-              filter={
-                arc.color === 'crimson' || arc.color === 'violet'
-                  ? 'url(#neonGlowRed)'
-                  : 'url(#neonGlowCyan)'
-              }
             />
           );
         })}
 
-        {/* PLAYER HQ LAB */}
+        {/* PLAYER HQ BEACON (clean & compact) */}
         <g
           onClick={(e) => {
             e.stopPropagation();
+            if (didDragRef.current) return;
             onSelectRegion(state.playerHqRegionId);
           }}
           className="cursor-pointer"
@@ -681,74 +741,62 @@ export const WorldMap: React.FC<WorldMapProps> = ({
           <circle
             cx={hqCoords.x}
             cy={hqCoords.y}
-            r="14"
+            r="13"
             fill="none"
             stroke={isPhase2 ? '#e879f9' : '#22d3ee'}
             strokeWidth="1.8"
           >
-            <animate attributeName="r" from="12" to="34" dur="2.3s" repeatCount="indefinite" />
-            <animate attributeName="opacity" from="0.95" to="0" dur="2.3s" repeatCount="indefinite" />
+            <animate attributeName="r" from="12" to="28" dur="2.4s" repeatCount="indefinite" />
+            <animate attributeName="opacity" from="0.9" to="0" dur="2.4s" repeatCount="indefinite" />
           </circle>
-          <circle
-            cx={hqCoords.x}
-            cy={hqCoords.y}
-            r="17"
-            fill="none"
-            stroke={isPhase2 ? '#f43f5e' : '#67e8f9'}
-            strokeWidth="1.4"
-            strokeDasharray="6 4 2 4"
-            className="hq-reticle-spin"
-          />
           <polygon
-            points={hexPoints(hqCoords.x, hqCoords.y, 12.5)}
+            points={hexPoints(hqCoords.x, hqCoords.y, 11)}
             fill="#071222"
             stroke={isPhase2 ? '#e879f9' : '#22d3ee'}
-            strokeWidth="2.4"
+            strokeWidth="2.2"
             filter={isPhase2 ? 'url(#neonGlowRed)' : 'url(#neonGlowCyan)'}
           />
           <polygon
-            points={hexPoints(hqCoords.x, hqCoords.y, 5.5)}
+            points={hexPoints(hqCoords.x, hqCoords.y, 4.8)}
             fill={isPhase2 ? '#f43f5e' : '#67e8f9'}
           />
           {!isPhase2 && (
-            <g transform={`translate(${hqCoords.x}, ${hqCoords.y + 25})`}>
+            <g transform={`translate(${hqCoords.x}, ${hqCoords.y + 20})`}>
               <rect
-                x="-52"
-                y="-9"
-                width="104"
-                height="18"
-                rx="5"
+                x="-21"
+                y="-7"
+                width="42"
+                height="14"
+                rx="3"
                 fill="rgba(4, 12, 24, 0.94)"
                 stroke="#22d3ee"
-                strokeWidth="1.3"
-                filter="url(#neonGlowCyan)"
+                strokeWidth="1.1"
               />
               <text
                 x="0"
-                y="3"
+                y="2.8"
                 textAnchor="middle"
-                fontSize="8.8"
+                fontSize="8.2"
                 className="font-mono font-extrabold tracking-wider"
                 fill="#a5f3fc"
               >
-                ★ {t.map.yourHqTag}
+                ★ HQ
               </text>
             </g>
           )}
         </g>
 
-        {/* PHASE 1: RIVAL LABS */}
+        {/* PHASE 1: CLEAN COMPACT RIVAL LAB PINS (no overlapping giant cards or leader lines) */}
         {!isPhase2 &&
           RIVAL_LABS.map((lab) => {
             const rival = state.rivals[lab.id];
-            const locLab = t.rivals[lab.id];
             const isLeader = lab.id === leadingRivalId && rival.asi > 5;
             const isFrozen = rival.frozenUntil > state.elapsedSec;
             const isDebuffed =
               rival.permanentMultiplier < 0.99 ||
               rival.tempDebuffs.some((d) => d.expiresAt > state.elapsedSec);
 
-            const ringR = 13.5;
+            const ringR = 11.5;
             const circumference = 2 * Math.PI * ringR;
             const dashOffset = circumference * (1 - rival.asi / 100);
             const accent = isFrozen
@@ -759,45 +807,28 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                   ? '#f59e0b'
                   : '#f97316';
 
-            const offset = RIVAL_CARD_OFFSETS[lab.id];
-            const cardCenterX = Math.max(60, Math.min(940, lab.mapX + offset.dx));
-            const cardCenterY = Math.max(24, Math.min(492, lab.mapY + offset.dy));
-            const cardW = 112;
-            const cardH = 30;
-            const shortName =
-              locLab.name.length > 13 ? `${locLab.name.slice(0, 12)}.` : locLab.name;
-
             return (
               <g
                 key={lab.id}
                 onClick={(e) => {
                   e.stopPropagation();
+                  if (didDragRef.current) return;
                   onSelectRegion(lab.regionId);
                 }}
                 className="cursor-pointer"
               >
-                <line
-                  x1={lab.mapX}
-                  y1={lab.mapY}
-                  x2={cardCenterX}
-                  y2={cardCenterY}
-                  stroke={accent}
-                  strokeOpacity="0.65"
-                  strokeWidth="1.2"
-                  strokeDasharray="3 2"
-                />
                 <circle cx={lab.mapX} cy={lab.mapY} r="24" fill="transparent" />
-                {(isLeader || rival.asi >= 60) && !isFrozen && (
+                {(isLeader || rival.asi >= 65) && !isFrozen && (
                   <circle
                     cx={lab.mapX}
                     cy={lab.mapY}
-                    r="14"
+                    r="12"
                     fill="none"
                     stroke={accent}
-                    strokeWidth="1.8"
+                    strokeWidth="1.6"
                   >
-                    <animate attributeName="r" from="13" to="26" dur="1.8s" repeatCount="indefinite" />
-                    <animate attributeName="opacity" from="0.9" to="0" dur="1.8s" repeatCount="indefinite" />
+                    <animate attributeName="r" from="12" to="22" dur="1.9s" repeatCount="indefinite" />
+                    <animate attributeName="opacity" from="0.85" to="0" dur="1.9s" repeatCount="indefinite" />
                   </circle>
                 )}
                 <circle
@@ -805,8 +836,8 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                   cy={lab.mapY}
                   r={ringR}
                   fill="#070d1a"
-                  stroke="rgba(148,163,184,0.38)"
-                  strokeWidth="2.8"
+                  stroke="rgba(148,163,184,0.35)"
+                  strokeWidth="2.6"
                 />
                 <circle
                   cx={lab.mapX}
@@ -814,61 +845,48 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                   r={ringR}
                   fill="none"
                   stroke={accent}
-                  strokeWidth="3"
+                  strokeWidth="2.8"
                   strokeDasharray={circumference}
                   strokeDashoffset={dashOffset}
                   transform={`rotate(-90 ${lab.mapX} ${lab.mapY})`}
-                  filter="url(#neonGlowRed)"
                 />
                 <rect
-                  x={lab.mapX - 4.2}
-                  y={lab.mapY - 4.2}
-                  width="8.4"
-                  height="8.4"
+                  x={lab.mapX - 3.6}
+                  y={lab.mapY - 3.6}
+                  width="7.2"
+                  height="7.2"
                   transform={`rotate(45 ${lab.mapX} ${lab.mapY})`}
                   fill={isFrozen ? '#7dd3fc' : isDebuffed ? '#fde047' : accent}
                 />
-                <g transform={`translate(${cardCenterX - cardW / 2}, ${cardCenterY - cardH / 2})`}>
+                <g transform={`translate(${lab.mapX}, ${lab.mapY + 20})`}>
                   <rect
-                    x="0"
-                    y="0"
-                    width={cardW}
-                    height={cardH}
-                    rx="1"
-                    fill="rgba(2, 7, 14, 0.94)"
+                    x="-21"
+                    y="-7"
+                    width="42"
+                    height="13.5"
+                    rx="3"
+                    fill="rgba(3, 8, 16, 0.92)"
                     stroke={accent}
-                    strokeWidth={isLeader ? 1.6 : 1.15}
+                    strokeWidth={isLeader ? 1.4 : 1}
                   />
-                  <rect x="0" y="0" width="3.5" height={cardH} fill={accent} />
-                  <text x="8" y="12.5" fontSize="8.8" className="font-mono font-bold" fill="#f8fafc">
-                    {isLeader ? '▲ ' : ''}
-                    {shortName}
-                  </text>
                   <text
-                    x={cardW - 6}
-                    y="12.5"
-                    textAnchor="end"
-                    fontSize="9.2"
+                    x="0"
+                    y="2.5"
+                    textAnchor="middle"
+                    fontSize="8.2"
                     className="font-mono font-extrabold"
                     fill={isFrozen ? '#7dd3fc' : accent}
                   >
-                    {isFrozen ? '❄' : `${Math.floor(rival.asi)}%`}
+                    {isFrozen
+                      ? '❄'
+                      : `${isLeader ? '▲' : ''}${Math.floor(rival.asi)}%`}
                   </text>
-                  <rect x="8" y="18.5" width={cardW - 14} height="5" rx="2.5" fill="rgba(30, 41, 59, 0.95)" />
-                  <rect
-                    x="8"
-                    y="18.5"
-                    width={Math.max(3, ((cardW - 14) * rival.asi) / 100)}
-                    height="5"
-                    rx="2.5"
-                    fill={accent}
-                  />
                 </g>
               </g>
             );
           })}
 
-        {/* Interactive Tappable Bubbles */}
+        {/* Interactive Tappable Bubbles (generous thumb hit-target) */}
         {state.bubbles.map((bubble) => {
           const colors =
             bubble.type === 'rp'
@@ -886,33 +904,34 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               key={bubble.id}
               onClick={(e) => {
                 e.stopPropagation();
+                if (didDragRef.current) return;
                 onCollectBubble(bubble.id);
               }}
               className="cursor-pointer"
               role="button"
               aria-label={interpolate(t.map.collectBubbleAria, { label: colors.text })}
             >
-              <circle cx={bubble.x} cy={bubble.y} r="30" fill="transparent" />
-              <circle cx={bubble.x} cy={bubble.y} r="16" fill="none" stroke={colors.ring} strokeWidth="2">
-                <animate attributeName="r" from="14" to="29" dur="1.5s" repeatCount="indefinite" />
+              <circle cx={bubble.x} cy={bubble.y} r="34" fill="transparent" />
+              <circle cx={bubble.x} cy={bubble.y} r="17" fill="none" stroke={colors.ring} strokeWidth="2">
+                <animate attributeName="r" from="15" to="31" dur="1.5s" repeatCount="indefinite" />
                 <animate attributeName="opacity" from="0.95" to="0" dur="1.5s" repeatCount="indefinite" />
               </circle>
               <circle
                 cx={bubble.x}
                 cy={bubble.y}
-                r="16"
+                r="17.5"
                 fill={colors.fill}
-                fillOpacity="0.94"
+                fillOpacity="0.96"
                 stroke={colors.ring}
                 strokeWidth="2.4"
                 filter={isPhase2 ? 'url(#neonGlowRed)' : 'url(#neonGlowCyan)'}
               />
               <text
                 x={bubble.x}
-                y={bubble.y + 3.5}
+                y={bubble.y + 3.8}
                 textAnchor="middle"
-                fontSize="10"
-                className="font-mono font-bold pointer-events-none"
+                fontSize="10.5"
+                className="font-mono font-extrabold pointer-events-none"
                 fill="#ffffff"
               >
                 {colors.glyph}
@@ -940,7 +959,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               x={fb.x}
               y={fb.y}
               textAnchor="middle"
-              fontSize="12.5"
+              fontSize="13"
               className="font-mono font-extrabold pointer-events-none animate-float-up"
               fill={fill}
               stroke="#090d16"
@@ -952,8 +971,8 @@ export const WorldMap: React.FC<WorldMapProps> = ({
           );
         })}
 
-        {/* Active Breaking News Radar Beacons over Alert Regions */}
-        {activeWorldAlerts.slice(0, 2).map((alert) => {
+        {/* Subtle Ping Dot for Active Breaking News Region (no giant text boxes over continents) */}
+        {activeWorldAlerts.slice(0, 1).map((alert) => {
           const rCfg = REGION_MAP[alert.regionId];
           if (!rCfg) return null;
           const color =
@@ -962,70 +981,69 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               : alert.severity === 'warning' || alert.category === 'protest'
                 ? '#fbbf24'
                 : '#22d3ee';
-          const shortCity = alert.cityTag.split(',')[0].slice(0, 14);
           return (
             <g
               key={`beacon_${alert.id}`}
-              onClick={(e) => {
-                e.stopPropagation();
-                onSelectRegion(alert.regionId);
-              }}
-              className="cursor-pointer"
+              className="pointer-events-none"
             >
               <circle
                 cx={rCfg.centerX}
                 cy={rCfg.centerY}
-                r="8"
+                r="7"
                 fill="none"
                 stroke={color}
                 strokeWidth="2"
                 className="wg-alert-beacon"
               />
-              <circle
-                cx={rCfg.centerX}
-                cy={rCfg.centerY}
-                r="5.5"
-                fill={color}
-                fillOpacity="0.9"
-                stroke="#02060b"
-                strokeWidth="1.4"
-              />
-              <g transform={`translate(${rCfg.centerX}, ${rCfg.centerY - 18})`}>
-                <rect
-                  x="-46"
-                  y="-9"
-                  width="92"
-                  height="15"
-                  rx="2"
-                  fill="#040912"
-                  fillOpacity="0.92"
-                  stroke={color}
-                  strokeWidth="1"
-                />
-                <text
-                  x="0"
-                  y="1.5"
-                  textAnchor="middle"
-                  fontSize="7.4"
-                  className="font-mono font-extrabold uppercase tracking-wider"
-                  fill={color}
-                >
-                  ! {shortCity}
-                </text>
-              </g>
             </g>
           );
         })}
       </svg>
 
-      {/* Phase 2 Heatmap Toggle & Live Global Collapse Counter Pill */}
-      {isPhase2 && (
-        <div className="absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-1.5">
-          <div className="wg-chamfer-sm flex items-center gap-1 p-1 glass-panel-p2 border shadow-lg">
+      {/* Compact Map Zoom Controls (bottom-right, hidden when Region Card is open) */}
+      {!selectedRegionCfg && (
+        <div
+          className={`absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1 p-0.5 border shadow-lg wg-chamfer-sm ${
+            isPhase2 ? 'wg-panel-p2' : 'wg-panel-p1'
+          }`}
+        >
+          <button
+            type="button"
+            onClick={() => handleZoomBy(0.78)}
+            disabled={camera.zoom <= MIN_ZOOM + 0.02}
+            aria-label="Zoom out"
+            className="min-w-[34px] min-h-[34px] flex items-center justify-center text-slate-200 hover:bg-white/10 disabled:opacity-35 transition-colors"
+          >
+            <Minus className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={handleResetView}
+            aria-label="Reset map view"
+            className="min-w-[34px] min-h-[34px] flex items-center justify-center text-slate-200 hover:bg-white/10 transition-colors"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => handleZoomBy(1.28)}
+            disabled={camera.zoom >= MAX_ZOOM - 0.05}
+            aria-label="Zoom in"
+            className="min-w-[34px] min-h-[34px] flex items-center justify-center text-slate-200 hover:bg-white/10 disabled:opacity-35 transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Phase 2 Heatmap Toggle & Emergency Divest (bottom-left, streamlined) */}
+      {isPhase2 && !selectedRegionCfg && (
+        <div className="absolute bottom-2.5 left-2.5 z-20 flex items-center gap-1.5">
+          <div className="wg-chamfer-sm flex items-center gap-0.5 p-0.5 glass-panel-p2 border shadow-lg">
             <button
               type="button"
               onClick={() => setHeatmapMode('control')}
-              className={`touch-target flex items-center gap-1.5 px-2.5 text-[10.5px] font-mono font-bold uppercase tracking-wider transition-all border ${
+              className={`min-h-[34px] flex items-center gap-1 px-2 text-[10px] font-mono font-bold uppercase transition-all border ${
                 heatmapMode === 'control'
                   ? 'bg-fuchsia-500/30 text-fuchsia-100 border-fuchsia-400'
                   : 'text-slate-400 hover:text-slate-200 border-transparent'
@@ -1037,7 +1055,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
             <button
               type="button"
               onClick={() => setHeatmapMode('panic')}
-              className={`touch-target flex items-center gap-1.5 px-2.5 text-[10.5px] font-mono font-bold uppercase tracking-wider transition-all border ${
+              className={`min-h-[34px] flex items-center gap-1 px-2 text-[10px] font-mono font-bold uppercase transition-all border ${
                 heatmapMode === 'panic'
                   ? 'bg-rose-600/35 text-rose-100 border-rose-400'
                   : 'text-slate-400 hover:text-slate-200 border-transparent'
@@ -1048,34 +1066,12 @@ export const WorldMap: React.FC<WorldMapProps> = ({
             </button>
           </div>
 
-          <div className="pointer-events-none wg-chamfer-sm flex items-center gap-2 px-2.5 py-1.5 glass-panel-p2 border text-[10.5px] font-mono font-bold uppercase shadow-lg">
-            <span
-              className={
-                fallenCountriesCount > 0 ? 'text-rose-300 wg-glow-red' : 'text-slate-300'
-              }
-            >
-              {interpolate(t.map.fallenLegend, { fallen: fallenCountriesCount })}
-            </span>
-            <span className="text-rose-500/50">//</span>
-            <span
-              className={
-                purgingCountriesCount > 0
-                  ? 'text-amber-300 animate-pulse'
-                  : 'text-slate-400'
-              }
-            >
-              {interpolate(t.map.purgingLegend, {
-                count: purgingCountriesCount,
-              })}
-            </span>
-          </div>
-
-          {divestInfo && state.awareness >= 45 && !selectedRegionCfg && (
+          {divestInfo && state.awareness >= 45 && (
             <button
               type="button"
               disabled={!divestInfo.canDivest}
               onClick={onDivestControl}
-              className={`touch-target wg-chamfer-sm flex items-center gap-1.5 px-2.5 py-1.5 border text-[10.5px] font-mono font-extrabold uppercase shadow-lg transition-all active:scale-95 ${
+              className={`min-h-[36px] wg-chamfer-sm flex items-center gap-1 px-2.5 py-1 border text-[10px] font-mono font-extrabold uppercase shadow-lg transition-all active:scale-95 ${
                 divestInfo.canDivest
                   ? state.awareness >= 75
                     ? 'bg-rose-950/95 border-amber-400 text-amber-200 animate-pulse'
@@ -1094,56 +1090,41 @@ export const WorldMap: React.FC<WorldMapProps> = ({
         </div>
       )}
 
-      {/* Phase 1 Cyber Legend & HQ Status Pill */}
-      {!isPhase2 && !selectedRegionCfg && (
-        <div className="pointer-events-none wg-chamfer-sm absolute bottom-3 left-3 z-20 flex flex-wrap items-center gap-2.5 px-3 py-1.5 glass-panel-p1 border text-[10px] font-mono uppercase tracking-wider text-cyan-100 shadow-lg">
-          <span className="flex items-center gap-1.5 text-cyan-300 font-extrabold wg-glow-cyan">
-            <Cpu className="w-3.5 h-3.5" />
-            {hqLocText.name}
-          </span>
-          <span className="hidden sm:inline text-cyan-500/40">//</span>
-          <span className="hidden sm:flex items-center gap-1.5">
-            <span className="w-2 h-2 rotate-45 bg-amber-400 inline-block" />
-            {t.map.legendRivals}
-          </span>
-          <span className="hidden md:inline text-emerald-400/90">[{t.map.cyberGridTag}]</span>
-        </div>
-      )}
-
-      {/* Selected Country / Region Command & Telemetry Card */}
+      {/* Selected Country / Region Command Card (auto-pauses game while open) */}
       {selectedRegionCfg && selectedRegionState && (
         <div
-          className={`wg-chamfer absolute bottom-3 right-3 left-3 sm:left-auto sm:w-[360px] max-h-[62dvh] flex flex-col z-20 border p-3.5 shadow-2xl overflow-hidden ${
+          className={`wg-chamfer absolute bottom-2.5 right-2.5 left-2.5 sm:left-auto sm:w-[360px] max-h-[62dvh] flex flex-col z-20 border p-3 shadow-2xl overflow-hidden ${
             isPhase2 ? 'glass-panel-p2' : 'glass-panel-p1'
           }`}
         >
-          <div className="flex items-start justify-between gap-2 shrink-0">
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
-                  {t.map.regionTelemetry}
-                </span>
-                {selectedRegionCfg.isRemoteZone && (
-                  <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-[9px] font-mono font-bold text-amber-300">
-                    {t.map.remoteZoneTag}
-                  </span>
-                )}
-              </div>
-              <h3 className="text-sm font-bold text-white">
+          <div className="flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h3 className="text-sm font-bold text-white truncate">
                 {t.regions[selectedRegionCfg.id].name}
               </h3>
+              {selectedRegionCfg.isRemoteZone && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-[9px] font-mono font-bold text-amber-300 shrink-0">
+                  {t.map.remoteZoneTag}
+                </span>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={() => onSelectRegion(null)}
-              aria-label={t.map.closeAria}
-              className="touch-target flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/10 -mr-1.5 -mt-1.5"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 bg-amber-500/15 border border-amber-400/50 text-[8.5px] font-mono font-bold uppercase text-amber-200">
+                <Pause className="w-2.5 h-2.5" />
+                {t.speed.pause}
+              </span>
+              <button
+                type="button"
+                onClick={() => onSelectRegion(null)}
+                aria-label={t.map.closeAria}
+                className="touch-target flex items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/10 -mr-1.5"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
           </div>
 
-          <div className="mt-2 flex-1 custom-scroll space-y-2.5 pr-0.5">
+          <div className="mt-2 flex-1 custom-scroll space-y-2 pr-0.5">
             {selectedRegionCfg.id === state.playerHqRegionId && (
               <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-cyan-500/15 border border-cyan-400/45 text-[11px] font-mono">
                 <span className="font-bold text-cyan-200 flex items-center gap-1.5">
@@ -1156,36 +1137,37 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-              <div className="bg-black/35 rounded-lg px-2.5 py-1.5 border border-white/5">
-                <div className="flex items-center justify-between text-[10px] text-slate-400">
-                  <span>{t.map.population}</span>
-                  {isPhase2 && selectedExt && (
-                    <span className="text-[9.5px] text-rose-300 font-semibold">
-                      {interpolate(t.map.aliveRemaining, {
-                        pct: Math.round(selectedExt.alivePct),
-                      })}
-                    </span>
+            {/* Phase 2: Population & Control grid (in Phase 1 Tech Factor has zero impact so omit it) */}
+            {isPhase2 && (
+              <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+                <div className="bg-black/35 rounded-lg px-2.5 py-1.5 border border-white/5">
+                  <div className="flex items-center justify-between text-[10px] text-slate-400">
+                    <span>{t.map.population}</span>
+                    {selectedExt && (
+                      <span className="text-[9.5px] text-rose-300 font-semibold">
+                        {interpolate(t.map.aliveRemaining, {
+                          pct: Math.round(selectedExt.alivePct),
+                        })}
+                      </span>
+                    )}
+                  </div>
+                  <div className="font-bold text-slate-100">
+                    {formatPopulation(selectedRegionState.population, locale)}
+                  </div>
+                  {selectedExt && (
+                    <div className="h-1 mt-1 rounded-full bg-slate-800 overflow-hidden">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          selectedExt.status === 'extinct'
+                            ? 'bg-red-900'
+                            : 'bg-gradient-to-r from-rose-500 to-purple-400'
+                        }`}
+                        style={{ width: `${selectedExt.alivePct}%` }}
+                      />
+                    </div>
                   )}
                 </div>
-                <div className="font-bold text-slate-100">
-                  {formatPopulation(selectedRegionState.population, locale)}
-                </div>
-                {isPhase2 && selectedExt && (
-                  <div className="h-1 mt-1 rounded-full bg-slate-800 overflow-hidden">
-                    <div
-                      className={`h-full transition-all duration-300 ${
-                        selectedExt.status === 'extinct'
-                          ? 'bg-red-900'
-                          : 'bg-gradient-to-r from-rose-500 to-purple-400'
-                      }`}
-                      style={{ width: `${selectedExt.alivePct}%` }}
-                    />
-                  </div>
-                )}
-              </div>
 
-              {isPhase2 ? (
                 <div className="bg-black/35 rounded-lg px-2.5 py-1.5 border border-white/5">
                   <div className="text-[10px] text-purple-300 flex items-center gap-1">
                     <Network className="w-3 h-3" /> {t.hud.control}
@@ -1194,17 +1176,8 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                     {formatDecimal(selectedRegionState.control, 0, locale)}%
                   </div>
                 </div>
-              ) : (
-                <div className="bg-black/35 rounded-lg px-2.5 py-1.5 border border-white/5">
-                  <div className="text-[10px] text-cyan-300 flex items-center gap-1">
-                    <Activity className="w-3 h-3" /> {t.map.techFactor}
-                  </div>
-                  <div className="font-bold text-cyan-200">
-                    {formatDecimal(selectedRegionCfg.techWeight, 2, locale)}x
-                  </div>
-                </div>
-              )}
-            </div>
+              </div>
+            )}
 
             {isPhase2 && selectedExt && (
               <div className="grid grid-cols-2 gap-2 text-xs font-mono">
@@ -1245,7 +1218,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
               </div>
             )}
 
-            {/* PHASE 1: RIVAL LABS */}
+            {/* PHASE 1: RIVAL LABS IN THIS REGION */}
             {!isPhase2 && (
               <div className="space-y-1.5">
                 {selectedRegionRivals.length === 0 ? (
@@ -1256,7 +1229,10 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                   selectedRegionRivals.map((lab) => {
                     const r = state.rivals[lab.id];
                     const locLab = t.rivals[lab.id];
-                    const frozenLeft = Math.max(0, Math.ceil(r.frozenUntil - state.elapsedSec));
+                    const frozenLeft = Math.max(
+                      0,
+                      Math.ceil(r.frozenUntil - state.elapsedSec),
+                    );
                     return (
                       <div
                         key={lab.id}
@@ -1296,8 +1272,7 @@ export const WorldMap: React.FC<WorldMapProps> = ({
 
             {/* PHASE 2: COUNTRY-BY-COUNTRY COMMAND, REMOTE REACH & AUTONOMOUS FACILITIES */}
             {isPhase2 && (
-              <div className="space-y-2.5 text-xs font-mono">
-                {/* Offline Share & Physical Reach */}
+              <div className="space-y-2 text-xs font-mono">
                 <div className="grid grid-cols-2 gap-2">
                   <div className="bg-black/35 rounded-lg px-2.5 py-1.5 border border-white/5">
                     <div className="text-[10px] text-amber-300">{t.map.offlinePopLabel}</div>
@@ -1315,7 +1290,6 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                   </div>
                 </div>
 
-                {/* Clear 5-State Country Extinction Diagnostic Status */}
                 {selectedExt && (
                   <>
                     {selectedExt.status === 'extinct' ? (
@@ -1360,7 +1334,6 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                   </>
                 )}
 
-                {/* Direct Actions: Infiltrate + Remote Strike */}
                 <div className="grid grid-cols-2 gap-1.5">
                   {selectedInfiltrateCheck && selectedRegionState.control < 100 && (
                     <button
@@ -1413,7 +1386,6 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                   )}
                 </div>
 
-                {/* Autonomous Facilities Builder (Drone Base -> Robot Factory -> Orbital Relay) */}
                 <div className="space-y-1.5 pt-1 border-t border-white/10">
                   <div className="text-[10px] uppercase tracking-wider text-purple-300 font-bold">
                     {t.map.facilitiesHeading}
@@ -1490,7 +1462,6 @@ export const WorldMap: React.FC<WorldMapProps> = ({
                   )}
                 </div>
 
-                {/* Panic / Shutdown / Freeze Info */}
                 {selectedRegionState.shutdownActive && (
                   <div className="flex items-center gap-1.5 text-[10px] text-amber-300 bg-amber-950/50 border border-amber-500/35 rounded-lg px-2 py-1">
                     <WifiOff className="w-3.5 h-3.5 shrink-0" />

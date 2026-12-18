@@ -7,6 +7,27 @@ import {
 import type { DifficultyId, GameState, LocaleCode, MetaProgress } from '../types/game';
 
 const MUSIC_PREF_KEY = 'singularity_protocol_music_v1';
+const TUTORIAL_SKIPPED_KEY = 'singularity_protocol_tutorial_skipped_v1';
+
+export function loadTutorialSkipped(): boolean {
+  try {
+    return localStorage.getItem(TUTORIAL_SKIPPED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveTutorialSkipped(skipped: boolean): void {
+  try {
+    if (skipped) {
+      localStorage.setItem(TUTORIAL_SKIPPED_KEY, '1');
+    } else {
+      localStorage.removeItem(TUTORIAL_SKIPPED_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 export function loadMusicPreference(): boolean {
   try {
